@@ -1,0 +1,68 @@
+package zone.moddev.mc.skysfurniturecore.api.vessel;
+
+import java.util.Objects;
+
+import net.minecraft.item.ItemStack;
+import net.minecraft.util.ResourceLocation;
+import net.minecraftforge.fluids.FluidStack;
+
+/** One sealed batch. Inputs and outputs are snapshots of the registering mod's stacks. */
+public final class BarrelRecipe {
+	public static final ResourceLocation BARREL = new ResourceLocation("skysfurniturecore", "barrel");
+
+	public final ResourceLocation id;
+	public final ResourceLocation vessel;
+	public final int ticks;
+	private final FluidStack liquid;
+	private final ItemStack ingredient;
+	private final FluidStack fluidResult;
+	private final ItemStack itemResult;
+
+	public BarrelRecipe(ResourceLocation id, ResourceLocation vessel, FluidStack liquid, ItemStack ingredient,
+			int ticks, FluidStack fluidResult, ItemStack itemResult) {
+		this.id = Objects.requireNonNull(id);
+		this.vessel = Objects.requireNonNull(vessel);
+		if (ticks <= 0 || liquid == null || liquid.getFluid() == null || liquid.amount <= 0
+				|| fluidResult == null && itemResult == null
+				|| fluidResult != null && (fluidResult.getFluid() == null || fluidResult.amount <= 0)
+				|| !valid(ingredient) || !valid(itemResult)) {
+			throw new IllegalArgumentException("Invalid barrel recipe " + id);
+		}
+		this.ticks = ticks;
+		this.liquid = liquid.copy();
+		this.ingredient = copy(ingredient);
+		this.fluidResult = fluidResult == null ? null : fluidResult.copy();
+		this.itemResult = copy(itemResult);
+	}
+
+	boolean matches(FluidStack fluid, ItemStack solid) {
+		return this.matchesFluid(fluid)
+			&& (this.ingredient == null ? solid == null : this.acceptsIngredient(fluid, solid) && solid.stackSize >= this.ingredient.stackSize);
+	}
+
+	boolean acceptsIngredient(FluidStack fluid, ItemStack solid) {
+		return this.matchesFluid(fluid) && sameItem(this.ingredient, solid);
+	}
+
+	private boolean matchesFluid(FluidStack fluid) {
+		return fluid != null && fluid.amount >= this.liquid.amount && fluid.getFluid() == this.liquid.getFluid()
+			&& (this.liquid.tag == null || this.liquid.tag.equals(fluid.tag));
+	}
+
+	int fluidCost() { return this.liquid.amount; }
+	int itemCost() { return this.ingredient == null ? 0 : this.ingredient.stackSize; }
+	FluidStack fluidResult() { return this.fluidResult == null ? null : this.fluidResult.copy(); }
+	ItemStack itemResult() { return copy(this.itemResult); }
+
+	static boolean sameItem(ItemStack left, ItemStack right) {
+		return left != null && right != null && ItemStack.areItemsEqual(left, right) && ItemStack.areItemStackTagsEqual(left, right);
+	}
+
+	private static boolean valid(ItemStack stack) {
+		return stack == null || (stack.stackSize > 0 && stack.stackSize <= stack.getMaxStackSize());
+	}
+
+	private static ItemStack copy(ItemStack stack) {
+		return stack == null ? null : stack.copy();
+	}
+}

@@ -1,0 +1,11 @@
+container.skysfurniturecore.barrel=Barrel
+gui.skysfurniturecore.barrel.empty=Empty
+gui.skysfurniturecore.barrel.seal=Seal
+gui.skysfurniturecore.barrel.unseal=Open
+gui.skysfurniturecore.barrel.ageing=Ageing
+gui.skysfurniturecore.barrel.blocked=Batch blocked. Check the result and tank.
+gui.skysfurniturecore.barrel.conflict=More than one barrel recipe matches.
+gui.skysfurniturecore.barrel.missing=The saved recipe is unavailable.
+gui.skysfurniturecore.barrel.finished=Batch complete
+gui.skysfurniturecore.barrel.ingredient=Ingredient
+gui.skysfurniturecore.barrel.result=Result

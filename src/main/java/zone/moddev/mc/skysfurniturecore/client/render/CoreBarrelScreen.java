@@ -1,0 +1,61 @@
+package zone.moddev.mc.skysfurniturecore.client.render;
+
+import java.io.IOException;
+
+import zone.moddev.mc.skysfurniturecore.api.vessel.BarrelContainer;
+import zone.moddev.mc.skysfurniturecore.api.vessel.BarrelTile;
+
+import net.minecraft.client.gui.GuiButton;
+import net.minecraft.client.gui.inventory.GuiContainer;
+import net.minecraft.client.resources.I18n;
+import net.minecraft.entity.player.InventoryPlayer;
+import net.minecraftforge.fluids.FluidStack;
+
+public final class CoreBarrelScreen extends GuiContainer {
+	private final BarrelTile tile;
+
+	public CoreBarrelScreen(BarrelTile tile, InventoryPlayer inventory) {
+		super(new BarrelContainer(tile, inventory));
+		this.tile = tile;
+		this.ySize = 224;
+	}
+
+	@Override
+	public void initGui() {
+		super.initGui();
+		this.buttonList.add(new GuiButton(0, this.guiLeft + 54, this.guiTop + 54, 68, 20, ""));
+	}
+
+	@Override
+	public void drawScreen(int mouseX, int mouseY, float partialTicks) {
+		this.buttonList.get(0).displayString = text(this.tile.isSealed() ? "unseal" : "seal");
+		super.drawScreen(mouseX, mouseY, partialTicks);
+	}
+
+	@Override
+	protected void actionPerformed(GuiButton button) throws IOException {
+		if (button.id == 0) this.mc.playerController.sendEnchantPacket(this.inventorySlots.windowId, 0);
+	}
+
+	@Override
+	protected void drawGuiContainerForegroundLayer(int mouseX, int mouseY) {
+		this.fontRendererObj.drawString(I18n.format(this.tile.getContainerNameKey()), 8, 9, 0x333333);
+		FluidStack fluid = this.tile.getFluid();
+		String contents = fluid == null ? text("empty") : fluid.getLocalizedName() + "  " + fluid.amount + " mB";
+		this.fontRendererObj.drawString(contents, 8, 28, 0x333333);
+		String status = this.tile.getBatchStatus();
+		if (!status.isEmpty()) this.fontRendererObj.drawString(text(status), 8, 116, 0x333333);
+	}
+
+	@Override
+	protected void drawGuiContainerBackgroundLayer(float partialTicks, int mouseX, int mouseY) {
+		drawRect(this.guiLeft, this.guiTop, this.guiLeft + this.xSize, this.guiTop + this.ySize, 0xFFC8B38A);
+		for (net.minecraft.inventory.Slot slot : this.inventorySlots.inventorySlots) {
+			int x = this.guiLeft + slot.xPos;
+			int y = this.guiTop + slot.yPos;
+			drawRect(x - 1, y - 1, x + 17, y + 17, 0xFFA18B67);
+		}
+	}
+
+	private static String text(String key) { return I18n.format("gui.skysfurniturecore.barrel." + key); }
+}

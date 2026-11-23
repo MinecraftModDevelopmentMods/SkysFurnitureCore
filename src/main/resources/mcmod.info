@@ -1,0 +1,11 @@
+[
+  {
+    "modid": "skysfurniturecore",
+    "name": "Skys Furniture Core",
+    "description": "Shared furniture behaviour and extension APIs.",
+    "version": "${version}",
+    "mcversion": "${mcversion}",
+    "authorList": ["SkyBlade1978"],
+    "license": "LGPL-2.1"
+  }
+]

@@ -1,0 +1,182 @@
+import groovy.json.JsonSlurper
+import org.gradle.jvm.toolchain.JvmVendorSpec
+
+plugins {
+    id 'java-library'
+    id 'eclipse'
+    id 'maven-publish'
+    id 'net.minecraftforge.gradle' version '7.0.34'
+    id 'net.minecraftforge.renamer' version '1.1.5'
+}
+
+group = project.mod_group
+version = project.mod_version
+base.archivesName = project.mod_archive_name
+
+def target = project.minecraft_version.toString().tokenize('.')
+def versionSuffix = target[0] + target[1].padLeft(2, '0') + target[2].padLeft(2, '0') + project.loader_code
+if (!(project.version ==~ /\d+\.\d+\.\d+\.${versionSuffix}/)) {
+    throw new GradleException("Core version ${project.version} must end in the Forge target ${versionSuffix}")
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(project.java_version as int)
+    toolchain.vendor = JvmVendorSpec.ADOPTIUM
+    withSourcesJar()
+    withJavadocJar()
+}
+
+minecraft {
+    mappings channel: project.mapping_channel, version: project.mapping_version
+}
+
+repositories {
+    minecraft.mavenizer(it)
+    maven fg.forgeMaven
+    maven fg.minecraftLibsMaven
+    mavenCentral()
+    maven { url = 'https://libraries.minecraft.net/' }
+}
+
+sourceSets {
+    probe {
+        compileClasspath += sourceSets.main.output + configurations.compileClasspath
+    }
+}
+
+dependencies {
+    compileOnly minecraft.dependency("net.minecraftforge:forge:${project.minecraft_version}-${project.forge_version}")
+    testImplementation minecraft.dependency("net.minecraftforge:forge:${project.minecraft_version}-${project.forge_version}")
+    testImplementation 'junit:junit:4.13.2'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.compilerArgs.add('-proc:none')
+}
+
+tasks.withType(Javadoc).configureEach {
+    options.encoding = 'UTF-8'
+    options.addStringOption('Xdoclint:none', '-quiet')
+    options.addBooleanOption('notimestamp', true)
+}
+
+tasks.withType(AbstractArchiveTask).configureEach {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+
+tasks.named('processResources') {
+    def metadata = [version: project.version, mcversion: project.minecraft_version]
+    inputs.properties(metadata)
+    filteringCharset = 'UTF-8'
+    filesMatching('mcmod.info') {
+        expand metadata
+    }
+}
+
+tasks.named('jar', Jar) {
+    archiveClassifier = 'deobf'
+    destinationDirectory = layout.buildDirectory.dir('libs-dev')
+    from('LICENSE.md')
+    manifest.attributes('Implementation-Title': project.mod_name, 'Implementation-Version': project.version,
+        'Maven-Artifact': "${project.group}:${base.archivesName.get()}:${project.version}")
+}
+
+def releaseJar = renamer.classes(tasks.named('jar', Jar)) {
+    map.from minecraft.dependency.toSrgFile
+    archiveClassifier = null
+    output = layout.buildDirectory.file("libs/${base.archivesName.get()}-${project.version}.jar")
+}
+
+tasks.named('assemble') {
+    dependsOn releaseJar
+}
+
+tasks.register('verifyCoreArtifact') {
+    group = 'verification'
+    description = 'Audits the standalone runtime JAR before distribution.'
+    dependsOn releaseJar
+    doLast {
+        File archive = layout.buildDirectory.file("libs/${base.archivesName.get()}-${project.version}.jar").get().asFile
+        new java.util.zip.ZipFile(archive).withCloseable { zip ->
+            if (!zip.getEntry('mcmod.info') || !zip.getEntry('zone/moddev/mc/skysfurniturecore/SkysFurnitureCore.class')
+                    || !zip.getEntry('LICENSE.md')) {
+                throw new GradleException("Unexpected classes or metadata in ${archive.name}")
+            }
+            zip.entries().findAll { it.name.endsWith('.class') }.each { entry ->
+                zip.getInputStream(entry).withCloseable { stream ->
+                    byte[] header = stream.readNBytes(8)
+                    if (!entry.name.startsWith('zone/moddev/mc/skysfurniturecore/')
+                            || header.length != 8 || header[6] != 0 || header[7] != 52) {
+                        throw new GradleException("Unexpected class or bytecode version: ${entry.name}")
+                    }
+                }
+            }
+            def metadata = zip.getInputStream(zip.getEntry('mcmod.info')).withCloseable {
+                new JsonSlurper().parse(it, 'UTF-8').first()
+            }
+            if (metadata.modid != project.mod_id || metadata.version != project.version.toString()
+                    || metadata.mcversion != project.minecraft_version) {
+                throw new GradleException('Packaged Core metadata does not match the build')
+            }
+        }
+    }
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('verifyCoreArtifact'), tasks.named('probeClasses')
+}
+
+def probeJar = tasks.register('probeJar', Jar) {
+    archiveBaseName = 'furniture-core-probe'
+    archiveClassifier = 'deobf'
+    destinationDirectory = layout.buildDirectory.dir('probe')
+    from sourceSets.probe.output
+}
+
+renamer.classes(probeJar) {
+    map.from minecraft.dependency.toSrgFile
+    libraries.from tasks.named('jar', Jar).flatMap { it.archiveFile }
+    archiveClassifier = null
+    output = layout.buildDirectory.file('probe/furniture-core-probe.jar')
+}
+
+publishing {
+    publications {
+        core(MavenPublication) {
+            artifactId = base.archivesName.get()
+            artifact(releaseJar)
+            artifact(tasks.named('jar'))
+            artifact(tasks.named('sourcesJar'))
+            artifact(tasks.named('javadocJar'))
+            pom {
+                name = 'Skys Furniture Core'
+                description = 'Shared furniture, surface display and barrel ageing API'
+                licenses {
+                    license {
+                        name = 'GNU Lesser General Public License, Version 2.1'
+                        url = 'https://www.gnu.org/licenses/old-licenses/lgpl-2.1.txt'
+                    }
+                }
+            }
+        }
+    }
+    def uploadUrl = providers.environmentVariable('MAVEN_UPLOAD_URL')
+    if (uploadUrl.isPresent()) {
+        repositories {
+            maven {
+                name = 'release'
+                url = uri(uploadUrl.get())
+                credentials {
+                    username = providers.environmentVariable('MAVEN_UPLOAD_USERNAME').orNull
+                    password = providers.environmentVariable('MAVEN_UPLOAD_PASSWORD').orNull
+                }
+            }
+        }
+    }
+}
+
+tasks.withType(PublishToMavenRepository).configureEach {
+    dependsOn tasks.named('verifyCoreArtifact')
+}
