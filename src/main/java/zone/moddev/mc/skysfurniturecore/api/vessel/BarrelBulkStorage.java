@@ -1,5 +1,8 @@
 package zone.moddev.mc.skysfurniturecore.api.vessel;
 
+import java.util.IdentityHashMap;
+import java.util.Map;
+
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.EnumDyeColor;
@@ -12,6 +15,9 @@ import net.minecraftforge.items.ItemHandlerHelper;
 
 /** A single kind of solid stored in bulk, with normal-sized stacks at the interaction boundaries. */
 public final class BarrelBulkStorage {
+	private static final Map<Item, Integer> REGISTERED_ITEMS = new IdentityHashMap<>();
+	private static final Map<Item, Integer> GRANULAR_COLOURS = new IdentityHashMap<>();
+	private static boolean frozen;
 	private static final String CONTENTS_TAG = "BulkContents";
 	private static final int GRAIN_CAPACITY = 512;
 	private static final int INGREDIENT_CAPACITY = 256;
@@ -34,6 +40,10 @@ public final class BarrelBulkStorage {
 		}
 
 		Item item = stack.getItem();
+		Integer registered = REGISTERED_ITEMS.get(item);
+		if (registered != null) {
+			return registered;
+		}
 		if (item == Items.WHEAT || item == Items.WHEAT_SEEDS || item == Items.PUMPKIN_SEEDS
 				|| item == Items.MELON_SEEDS || item == Items.BEETROOT_SEEDS) {
 			return GRAIN_CAPACITY;
@@ -51,6 +61,34 @@ public final class BarrelBulkStorage {
 		}
 
 		return 0;
+	}
+
+	/** Adds an optional mod's dry goods during init; item identity and NBT must still match when depositing. */
+	public static void registerItem(Item item, int capacity) {
+		if (frozen || item == null || capacity < 1 || capacity > 4096 || REGISTERED_ITEMS.containsKey(item)) {
+			throw new IllegalStateException("Invalid or late bulk barrel item registration");
+		}
+
+		REGISTERED_ITEMS.put(item, capacity);
+	}
+
+	/** Registers fine seeds or grain as a continuous fill instead of separate large pieces. Colour is opaque RGB. */
+	public static void registerGranularItem(Item item, int capacity, int colour) {
+		if (colour < 0 || colour > 0xFFFFFF) {
+			throw new IllegalArgumentException("Invalid granular fill colour");
+		}
+
+		registerItem(item, capacity);
+		GRANULAR_COLOURS.put(item, colour);
+	}
+
+	/** Null retains the item's ordinary pile or loose-material display. This hint does not change stored data. */
+	public static Integer getGranularColour(ItemStack stack) {
+		return stack == null ? null : GRANULAR_COLOURS.get(stack.getItem());
+	}
+
+	public static void freeze() {
+		frozen = true;
 	}
 
 	public int getCount() {

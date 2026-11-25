@@ -9,6 +9,7 @@ import zone.moddev.mc.skysfurniturecore.client.render.VanillaFoodRenderer;
 import zone.moddev.mc.skysfurniturecore.api.seating.FurnitureSeat;
 import zone.moddev.mc.skysfurniturecore.api.block.SurfaceTile;
 import zone.moddev.mc.skysfurniturecore.api.vessel.BarrelAgingRegistry;
+import zone.moddev.mc.skysfurniturecore.api.vessel.BarrelBulkStorage;
 import zone.moddev.mc.skysfurniturecore.api.vessel.BarrelGuiHandler;
 import zone.moddev.mc.skysfurniturecore.api.vessel.BarrelTile;
 import zone.moddev.mc.skysfurniturecore.api.vessel.FluidAgingRegistry;
@@ -48,6 +49,7 @@ public final class SkysFurnitureCore {
 		SurfaceContentRegistry.freeze();
 		SurfaceInteractionRegistry.freeze();
 		BarrelAgingRegistry.freeze();
+		BarrelBulkStorage.freeze();
 		FluidAgingRegistry.freeze();
 		if (event.getSide().isClient()) {
 			SurfaceRenderRegistry.freeze();

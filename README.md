@@ -58,3 +58,12 @@ with `gradlew.bat renameProbeJar` and run
 `build/probe/furniture-core-probe.jar` and the Core runtime JAR on a
 disposable stock Forge server. The probe reports
 `SKYS FURNITURE CORE STANDALONE PROBE PASSED`.
+
+For addon dry goods, call `BarrelBulkStorage.registerItem(item, capacity)` during init. Registration freezes at post-init.
+This only makes the item eligible for upright bulk barrels; it does not enable fluid processing or add ingredient slots.
+Provide a surface descriptor and client renderer for the item to reuse its 3D shape in furniture barrel piles. Opt into
+`Descriptor.withProduceTray()` separately to allow portable trays to use the descriptor's shelf layout and quantity.
+
+Use `BarrelBulkStorage.registerGranularItem(item, capacity, rgbColour)` for fine seeds or grain. Furniture renders these
+as a continuous fill with kernels touching its surface, rather than widely spaced copies of a vegetable-sized display.
+This display hint leaves the capacity, item data, insertion and extraction rules unchanged.

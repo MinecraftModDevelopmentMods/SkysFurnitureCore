@@ -33,7 +33,9 @@ public enum ShelfLayout {
 	FLAT_STACK(4, false),
 	HARDWARE_ROW(3, false),
 	PANEL_STACK(3, false),
-	CUTTINGS(15, false);
+	CUTTINGS(15, false),
+	FOOD_FOUR(4, false),
+	SMALL_FOOD_ROWS(6, false);
 
 	public static final Descriptor INGOT_MODEL = model(INGOT_STACK, 7.4D, 4.8D, 2.7D);
 	public static final Descriptor NUGGET_MODEL = model(PRODUCE_TRAY, 4.6D, 4.2D, 2.8D);
@@ -125,6 +127,12 @@ public enum ShelfLayout {
 		case FOOD_PAIR:
 			return fit(descriptor, EnumFacing.NORTH, index == 0 ? 0.20D : -0.20D, 0, 0,
 				0.78D, 0.18D, 0.20D, 0.375D);
+		case FOOD_FOUR:
+			return fit(descriptor, EnumFacing.NORTH, index % 2 == 0 ? 0.20D : -0.20D, 0,
+				index < 2 ? -0.105D : 0.105D, 1.0D, 0.18D, 0.095D, 0.35D);
+		case SMALL_FOOD_ROWS:
+			return fit(descriptor, EnumFacing.NORTH, 0.25D - (index % 3) * 0.25D, 0,
+				index < 3 ? -0.105D : 0.105D, 1.0D, 0.112D, 0.095D, 0.35D);
 		case LAMP_PAIR:
 		case CANDLE_PAIR:
 			AxisAlignedBB light = descriptor.getBounds(EnumFacing.NORTH);
