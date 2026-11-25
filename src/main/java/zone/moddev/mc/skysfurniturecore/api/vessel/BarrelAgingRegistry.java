@@ -25,6 +25,10 @@ public final class BarrelAgingRegistry {
 
 	static synchronized BarrelRecipe get(ResourceLocation id) { return RECIPES.get(id); }
 
+	static synchronized boolean hasRecipes(ResourceLocation vessel) {
+		return RECIPES.values().stream().anyMatch(recipe -> recipe.vessel.equals(vessel));
+	}
+
 	static synchronized boolean acceptsIngredient(ResourceLocation vessel, FluidStack fluid, ItemStack ingredient) {
 		for (BarrelRecipe recipe : RECIPES.values()) {
 			if (recipe.vessel.equals(vessel) && recipe.acceptsIngredient(fluid, ingredient)) return true;

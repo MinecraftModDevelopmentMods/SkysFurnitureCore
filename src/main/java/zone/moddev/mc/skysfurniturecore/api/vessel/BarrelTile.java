@@ -66,7 +66,7 @@ public class BarrelTile extends TileEntity implements ITickable, net.minecraftfo
 		}
 
 		FluidStack fluid = this.getFluidDirect();
-		if (this.batch.ownsSeal()) {
+		if (this.hasActiveBatch()) {
 			this.batch.tick(fluid);
 			return;
 		}
@@ -122,9 +122,19 @@ public class BarrelTile extends TileEntity implements ITickable, net.minecraftfo
 	/** Return null for appliances with their own processing rules. */
 	public ResourceLocation getAgingVesselType() { return BarrelRecipe.BARREL; }
 
+	/** Registering a recipe for this vessel type enables batch processing. */
+	public boolean isBatchProcessingEnabled() {
+		ResourceLocation vessel = this.getAgingVesselType();
+		return vessel != null && BarrelAgingRegistry.hasRecipes(vessel);
+	}
+
 	public ItemStackHandler getBatchInventory() { return this.batch.inventory(); }
-	public String getBatchStatus() { return this.batch.status(); }
+	public String getBatchStatus() { return this.hasActiveBatch() ? this.batch.status() : ""; }
 	public boolean hasBatchItems() { return this.batch.hasItems(); }
+
+	private boolean hasActiveBatch() {
+		return this.batch.ownsSeal() && this.isBatchProcessingEnabled();
+	}
 
 	public boolean canAddBatchIngredient(ItemStack stack) {
 		return this.getAgingVesselType() != null && !this.isSealed()
@@ -189,7 +199,7 @@ public class BarrelTile extends TileEntity implements ITickable, net.minecraftfo
 		boolean opening = this.sealed && !sealed;
 		this.sealed = sealed;
 
-		if (sealed) {
+		if (sealed && this.isBatchProcessingEnabled()) {
 			FluidAgingRegistry.Policy policy = FluidAgingRegistry.find(this.getFluidDirect());
 			this.batch.seal(this.getAgingVesselType(), this.getFluidDirect(),
 				policy != null && policy.canAgeFurther(this.getFluidDirect()));
@@ -211,7 +221,7 @@ public class BarrelTile extends TileEntity implements ITickable, net.minecraftfo
 			return this.clientAgeProgress;
 		}
 
-		if (this.batch.ownsSeal()) return this.batch.elapsed();
+		if (this.hasActiveBatch()) return this.batch.elapsed();
 		FluidAgingRegistry.Policy policy = FluidAgingRegistry.find(this.getFluidDirect());
 		return policy == null ? 0 : policy.progress(this.getFluidDirect());
 	}
@@ -221,7 +231,7 @@ public class BarrelTile extends TileEntity implements ITickable, net.minecraftfo
 			return this.clientAgeProgressTotal;
 		}
 
-		if (this.batch.ownsSeal()) return this.batch.duration();
+		if (this.hasActiveBatch()) return this.batch.duration();
 		FluidAgingRegistry.Policy policy = FluidAgingRegistry.find(this.getFluidDirect());
 		return policy == null ? 0 : policy.progressTotal(this.getFluidDirect());
 	}
@@ -340,7 +350,7 @@ public class BarrelTile extends TileEntity implements ITickable, net.minecraftfo
 	}
 
 	private IItemHandler itemPort(EnumFacing facing) {
-		if (this.getAgingVesselType() != null && (this.getFluidAmount() > 0 || this.hasBatchItems())) {
+		if ((this.getFluidAmount() > 0 || this.hasBatchItems()) && this.isBatchProcessingEnabled()) {
 			if (facing == EnumFacing.UP) return this.batch.input();
 			if (facing == EnumFacing.DOWN) return this.batch.output();
 			return null;

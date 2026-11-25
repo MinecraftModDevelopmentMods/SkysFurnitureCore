@@ -24,6 +24,13 @@ public final class SurfaceSettingInteraction {
 			if (!player.getEntityWorld().isRemote) handler.handle(host, target, player, hand, held);
 			return Result.HANDLED;
 		}
+
+		// A held vase adds to the pair. Empty hands retrieve the vase already on the surface.
+		if (displayed != null && held != null && SurfaceSetting.classify(displayed) == SurfaceSetting.Category.VASE
+				&& SurfaceSetting.classify(held) == SurfaceSetting.Category.VASE) {
+			target = null;
+		}
+
 		if (target != null) {
 			if (held == null || held.stackSize <= 0
 					|| (ItemStack.areItemsEqual(displayed, held)

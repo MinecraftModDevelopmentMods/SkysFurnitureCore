@@ -30,6 +30,20 @@ without a sibling checkout. If a release repository is available, supply
 `MAVEN_UPLOAD_URL`, `MAVEN_UPLOAD_USERNAME`, and `MAVEN_UPLOAD_PASSWORD`
 to enable `publishCorePublicationToReleaseRepository`.
 
+## Eclipse development
+
+Import the project as an Existing Gradle Project with the wrapper. Add a
+Java 8 JDK under **Java > Installed JREs** and select it for the
+**JavaSE-1.8** execution environment. Gradle itself runs on Java 17 or newer.
+
+Buildship import and **Gradle > Refresh Gradle Project** generate
+`runClient` and `runServer` Java Application launches. To generate them
+from a shell, run `gradlew.bat prepareEclipse` and refresh the Eclipse
+project. The launches use the Core development JAR built during Gradle
+sync, so refresh Gradle after editing sources or resources. The client and
+server use separate directories under `run`. On first launch, review the
+dedicated server EULA in `run/server/eula.txt` before starting it again.
+
 ## Use from another mod
 
 Develop against the `deobf` classifier or the local

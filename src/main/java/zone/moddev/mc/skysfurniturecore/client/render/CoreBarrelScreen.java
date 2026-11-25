@@ -15,9 +15,13 @@ public final class CoreBarrelScreen extends GuiContainer {
 	private final BarrelTile tile;
 
 	public CoreBarrelScreen(BarrelTile tile, InventoryPlayer inventory) {
-		super(new BarrelContainer(tile, inventory));
+		this(tile, new BarrelContainer(tile, inventory));
+	}
+
+	private CoreBarrelScreen(BarrelTile tile, BarrelContainer container) {
+		super(container);
 		this.tile = tile;
-		this.ySize = 224;
+		this.ySize = container.hasBatchSlots() ? 224 : 132;
 	}
 
 	@Override

@@ -7,7 +7,7 @@ import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.items.SlotItemHandler;
 
-/** Shared process slots and player inventory. The owning mod can use its own screen. */
+/** Adds process slots and player inventory when batch recipes are enabled for the vessel. */
 public class BarrelContainer extends Container {
 	public static final int INPUT_X = 28;
 	public static final int RESULT_X = 132;
@@ -17,7 +17,8 @@ public class BarrelContainer extends Container {
 
 	public BarrelContainer(BarrelTile barrel, InventoryPlayer inventory) {
 		this.barrel = barrel;
-		if (inventory == null || barrel.getAgingVesselType() == null) return;
+		if (inventory == null || !barrel.isBatchProcessingEnabled()) return;
+
 		addSlotToContainer(new SlotItemHandler(barrel.getBatchInventory(), BarrelBatch.INGREDIENT, INPUT_X, PROCESS_Y) {
 			@Override public boolean isItemValid(ItemStack stack) { return barrel.canAddBatchIngredient(stack); }
 			@Override public boolean canTakeStack(EntityPlayer player) { return !barrel.isSealed() && super.canTakeStack(player); }
@@ -33,6 +34,10 @@ public class BarrelContainer extends Container {
 		for (int column = 0; column < 9; column++) {
 			addSlotToContainer(new Slot(inventory, column, 8 + column * 18, INVENTORY_Y + 58));
 		}
+	}
+
+	public boolean hasBatchSlots() {
+		return !this.inventorySlots.isEmpty();
 	}
 
 	@Override

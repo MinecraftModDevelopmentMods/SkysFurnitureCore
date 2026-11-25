@@ -8,6 +8,7 @@ import zone.moddev.mc.skysfurniturecore.api.block.SurfaceTile;
 import zone.moddev.mc.skysfurniturecore.api.seating.FurnitureSeat;
 import zone.moddev.mc.skysfurniturecore.api.storage.DrawerDefinition;
 import zone.moddev.mc.skysfurniturecore.api.storage.DrawerTile;
+import zone.moddev.mc.skysfurniturecore.api.vessel.BarrelContainer;
 import zone.moddev.mc.skysfurniturecore.api.vessel.BarrelTile;
 
 import net.minecraft.block.Block;
@@ -108,14 +109,24 @@ public final class FurnitureExample {
 
 		require(world.setBlockState(pos.south(2), this.lamp.getDefaultState().withProperty(LampBlock.LIT, true)), "Lamp placement");
 		require(world.getBlockState(pos.south(2)).getLightValue(world, pos.south(2)) == 12, "Lamp light");
-		this.verifyBatches(world, pos.south(3));
+		this.verifyBatches(world, pos.south(3), player);
 
 		LogManager.getLogger().info("SKYS FURNITURE CORE STANDALONE PROBE PASSED");
 	}
 
-	private void verifyBatches(WorldServer world, BlockPos pos) {
+	private void verifyBatches(WorldServer world, BlockPos pos, FakePlayer player) {
 		place(world, pos, this.barrel);
 		BarrelTile tile = (BarrelTile)world.getTileEntity(pos);
+		require(new BarrelContainer(tile, player.inventory).inventorySlots.size() == 38,
+			"Registered barrel recipes enable processing and player inventory slots");
+
+		BarrelTile otherVessel = new BarrelTile() {
+			@Override
+			public ResourceLocation getAgingVesselType() { return id("other_vessel"); }
+		};
+		require(new BarrelContainer(otherVessel, player.inventory).inventorySlots.isEmpty(),
+			"Recipes for other vessel types must leave inventory slots hidden");
+
 		require(tile.getFluidHandler().fill(new FluidStack(BarrelRecipeExample.milk, 1000), true) == 1000, "Milk fill");
 		tile.setSealed(true);
 		tile.update();

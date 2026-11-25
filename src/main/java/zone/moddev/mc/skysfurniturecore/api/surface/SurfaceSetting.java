@@ -46,7 +46,8 @@ public class SurfaceSetting {
 		CANDLE,
 		DRINKWARE,
 		MEAL,
-		SINGLETON
+		SINGLETON,
+		VASE
 	}
 
 	private final ItemStack[] items = new ItemStack[Slot.values().length];
@@ -172,7 +173,7 @@ public class SurfaceSetting {
 			this.axis = incoming == Category.SINGLETON ? null : chooseAxis(hitX, hitZ, facing, forcedAxis);
 
 			if (incoming == Category.BOTTLE || incoming == Category.CANDLE
-					|| incoming == Category.MEAL || incoming == Category.SINGLETON) {
+					|| incoming == Category.MEAL || incoming == Category.SINGLETON || incoming == Category.VASE) {
 				this.put(Slot.CENTER, copySingle(itemStack), facing);
 			} else {
 				this.put(this.preferredGuest(hitX, hitZ, this.axis), copySingle(itemStack), facing);
@@ -192,6 +193,10 @@ public class SurfaceSetting {
 		}
 
 		Slot preferred = this.preferredGuest(hitX, hitZ, this.axis);
+
+		if (incoming == Category.VASE || this.hasCategory(Category.VASE)) {
+			return incoming == Category.VASE && this.insertVase(itemStack, facing, preferred);
+		}
 
 		if (incoming == Category.MEAL) {
 			return this.insertMeal(itemStack, facing, preferred);
@@ -349,7 +354,7 @@ public class SurfaceSetting {
 	public static boolean isSettingItem(ItemStack itemStack) {
 		Category category = classify(itemStack);
 		return category == Category.BOTTLE || category == Category.CANDLE
-			|| category == Category.DRINKWARE || category == Category.MEAL;
+			|| category == Category.DRINKWARE || category == Category.MEAL || category == Category.VASE;
 	}
 
 	public boolean hasCandle() {
@@ -396,6 +401,21 @@ public class SurfaceSetting {
 		}
 
 		this.put(oppositeGuest(mealSlot), copySingle(itemStack), facing);
+		return true;
+	}
+
+	private boolean insertVase(ItemStack itemStack, EnumFacing facing, Slot preferred) {
+		if (this.getItemCount() != 1 || !this.hasCategory(Category.VASE)) {
+			return false;
+		}
+
+		Slot existing = this.firstOccupiedSlot();
+		if (existing == Slot.CENTER) {
+			this.move(Slot.CENTER, oppositeGuest(preferred));
+			existing = oppositeGuest(preferred);
+		}
+
+		this.put(oppositeGuest(existing), copySingle(itemStack), facing);
 		return true;
 	}
 
