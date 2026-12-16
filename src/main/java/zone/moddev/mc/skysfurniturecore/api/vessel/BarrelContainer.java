@@ -9,12 +9,33 @@ import net.minecraftforge.items.SlotItemHandler;
 
 /** Adds process slots and player inventory when batch recipes are enabled for the vessel. */
 public class BarrelContainer extends Container {
+
+	/**
+	 * Ingredient slot's horizontal GUI position in pixels.
+	 */
 	public static final int INPUT_X = 28;
+	/**
+	 * Result slot's horizontal GUI position in pixels.
+	 */
 	public static final int RESULT_X = 132;
+	/**
+	 * Batch slot row's vertical GUI position in pixels.
+	 */
 	public static final int PROCESS_Y = 89;
+	/**
+	 * Player inventory's vertical GUI position in pixels.
+	 */
 	public static final int INVENTORY_Y = 141;
+	/**
+	 * Vessel whose state and optional processing slots this container exposes.
+	 */
 	protected final BarrelTile barrel;
 
+	/**
+	 * Creates a fluid-only container unless batch processing is enabled and a player inventory is supplied.
+	 * @param barrel target vessel
+	 * @param inventory player inventory, or null for a fluid-only screen
+	 */
 	public BarrelContainer(BarrelTile barrel, InventoryPlayer inventory) {
 		this.barrel = barrel;
 		if (inventory == null || !barrel.isBatchProcessingEnabled()) return;
@@ -36,6 +57,10 @@ public class BarrelContainer extends Container {
 		}
 	}
 
+	/**
+	 * Reports whether ingredient, result and player inventory slots were added.
+	 * @return whether the container has processing inventory slots
+	 */
 	public boolean hasBatchSlots() {
 		return !this.inventorySlots.isEmpty();
 	}

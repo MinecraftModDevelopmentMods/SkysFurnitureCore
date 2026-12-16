@@ -1,9 +1,18 @@
 package zone.moddev.mc.skysfurniturecore.api.seating;
 
-
 import net.minecraft.util.EnumFacing;
 
+/**
+ * Horizontal facing rotation helpers for the legacy seating rotation enum.
+ */
 public class Swivel {
+
+	/**
+	 * Rotates a horizontal facing clockwise; vertical facings remain unchanged.
+	 * @param facing original direction
+	 * @param rotation requested rotation
+	 * @return rotated facing
+	 */
 	public static EnumFacing Rotate(EnumFacing facing, Rotation rotation) {
 		switch (rotation) {
 		case Ninty:

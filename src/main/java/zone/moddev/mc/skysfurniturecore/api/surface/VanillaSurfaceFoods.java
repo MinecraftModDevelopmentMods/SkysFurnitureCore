@@ -22,10 +22,26 @@ import net.minecraft.util.math.AxisAlignedBB;
 
 /** Vanilla food models and common placement bounds, including fish metadata. */
 public final class VanillaSurfaceFoods {
+
+	/**
+	 * One data-driven vanilla food model and its exact placement descriptor.
+	 */
 	public static final class Food {
+		/**
+		 * Vanilla item identity used by this food entry.
+		 */
 		public final Item item;
+		/**
+		 * Required item metadata, or a negative value for every variant.
+		 */
 		public final int metadata;
+		/**
+		 * Food model resource name used by the client renderer.
+		 */
 		public final String model;
+		/**
+		 * Common bounds and layout shared by rendering and interaction.
+		 */
 		public final SurfaceContentRegistry.Descriptor descriptor;
 
 		Food(JsonObject data) {
@@ -48,8 +64,17 @@ public final class VanillaSurfaceFoods {
 
 	private VanillaSurfaceFoods() { }
 
+	/**
+	 * Gets the loaded vanilla food catalogue in resource order.
+	 * @return read-only food list
+	 */
 	public static List<Food> all() { return FOODS; }
 
+	/**
+	 * Matches an item and metadata, falling back to the first entry for a known item with an unknown variant.
+	 * @param stack candidate food
+	 * @return food entry, or null for an unknown item
+	 */
 	public static Food find(ItemStack stack) {
 		if (stack == null) return null;
 		List<Food> variants = BY_ITEM.get(stack.getItem());
@@ -60,6 +85,9 @@ public final class VanillaSurfaceFoods {
 		return variants.get(0);
 	}
 
+	/**
+	 * Registers catalogue descriptors; unknown metadata variants retain bounds but lose the specialised shelf layout.
+	 */
 	public static void register() {
 		for (Item item : BY_ITEM.keySet()) {
 			SurfaceContentRegistry.register(item, stack -> {

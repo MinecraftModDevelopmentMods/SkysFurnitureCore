@@ -112,3 +112,5 @@ tasks.register('prepareEclipse') {
     description = 'Generates the Buildship project and standalone Forge client/server launches.'
     dependsOn 'eclipse', 'genEclipseRuns'
 }
+
+apply from: 'gradle/jei.gradle'

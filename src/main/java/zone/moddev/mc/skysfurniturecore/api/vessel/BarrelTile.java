@@ -1,11 +1,10 @@
 package zone.moddev.mc.skysfurniturecore.api.vessel;
 
+import java.util.Objects;
 import javax.annotation.Nullable;
 
 import zone.moddev.mc.skysfurniturecore.api.storage.FurnitureLabel;
 
-
-import net.minecraft.block.Block;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
@@ -15,32 +14,52 @@ import net.minecraft.network.play.server.SPacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.ITickable;
-import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.ResourceLocation;
 import net.minecraft.world.World;
 import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.fluids.capability.CapabilityFluidHandler;
+import net.minecraftforge.fluids.capability.IFluidHandler;
+import net.minecraftforge.fluids.capability.IFluidTankProperties;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.FluidTank;
 import net.minecraftforge.fluids.FluidTankInfo;
-import net.minecraftforge.fluids.capability.CapabilityFluidHandler;
-import net.minecraftforge.fluids.capability.IFluidHandler;
-import net.minecraftforge.fluids.capability.IFluidTankProperties;
 import net.minecraftforge.items.CapabilityItemHandler;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.ItemStackHandler;
 
+/**
+ * Sealable fluid-vessel state with optional dry-goods storage and recipe processing. Fluid-only behavior is the default; subclasses and registrations opt into additional capabilities.
+ */
 public class BarrelTile extends TileEntity implements ITickable, net.minecraftforge.fluids.IFluidHandler {
-	public static final int CAPACITY = 16 * Fluid.BUCKET_VOLUME;
+
+	/**
+	 * Default tank capacity in millibuckets.
+	 */
+	public static final int DEFAULT_CAPACITY = Fluid.BUCKET_VOLUME;
+	/**
+	 * Container synchronization field for elapsed aging or batch ticks.
+	 */
 	public static final int FIELD_AGE_PROGRESS = 0;
+	/**
+	 * Container synchronization field for the current aging or batch duration.
+	 */
 	public static final int FIELD_AGE_PROGRESS_TOTAL = 1;
+	/**
+	 * Container synchronization field for the seal flag, encoded as zero or one.
+	 */
 	public static final int FIELD_SEALED = 2;
+	/**
+	 * NBT compound key for fluid data on vessel items.
+	 */
 	public static final String TANK_TAG = "Tank";
 
 	private static final String SEALED_TAG = "Sealed";
 	private static final String LABEL_TAG = "BarrelLabel";
 
 	private final FluidTank tank;
+	private VesselDefinition definition;
 	private final IFluidHandler sealedFluidHandler = new SealedBarrelFluidHandler();
 	private final BarrelBulkStorage bulkStorage = new BarrelBulkStorage(this);
 	private final BarrelBatch batch = new BarrelBatch(this);
@@ -50,12 +69,28 @@ public class BarrelTile extends TileEntity implements ITickable, net.minecraftfo
 	private int clientAgeProgress;
 	private int clientAgeProgressTotal;
 
+	/**
+	 * Creates a fluid vessel with the default capacity and processing settings.
+	 */
 	public BarrelTile() {
-		this(CAPACITY);
+		this(DEFAULT_CAPACITY);
 	}
 
+	/**
+	 * Creates a fluid vessel with a specified capacity and otherwise default settings.
+	 * @param capacity tank size in millibuckets
+	 */
 	public BarrelTile(int capacity) {
-		this.tank = new BarrelFluidTank(this, capacity);
+		this(VesselDefinition.builder().fluidCapacityMb(capacity).build());
+	}
+
+	/**
+	 * Creates a vessel with matching block and tile configuration.
+	 * @param definition non-null vessel definition
+	 */
+	public BarrelTile(VesselDefinition definition) {
+		this.definition = Objects.requireNonNull(definition);
+		this.tank = new BarrelFluidTank(this, definition.getCapacity());
 		this.tank.setTileEntity(this);
 	}
 
@@ -82,22 +117,45 @@ public class BarrelTile extends TileEntity implements ITickable, net.minecraftfo
 		}
 	}
 
+	/**
+	 * Exposes the fluid handler that enforces sealing and vessel interaction rules.
+	 * @return live fluid capability handler
+	 */
 	public IFluidHandler getFluidHandler() {
 		return this.sealedFluidHandler;
 	}
 
+	/**
+	 * Gets this vessel's dry-goods storage component.
+	 * @return live storage component
+	 */
 	public BarrelBulkStorage getBulkStorage() {
 		return this.bulkStorage;
 	}
 
+	/**
+	 * Gets the persistent sign label attached to the vessel.
+	 * @return live label state
+	 */
 	public FurnitureLabel getBarrelLabel() {
 		return this.label;
 	}
 
+	/**
+	 * Gets the horizontal side on which the label is displayed.
+	 * @return saved label facing
+	 */
 	public EnumFacing getLabelFacing() {
 		return this.labelFacing;
 	}
 
+	/**
+	 * Sets a sign label on a horizontal face and schedules contents synchronization. The first label fixes its facing until removed.
+	 * @param facing clicked horizontal face
+	 * @param sign sign item to copy
+	 * @param text label text
+	 * @return false for an unsupported item or vertical face
+	 */
 	public boolean writeLabel(EnumFacing facing, ItemStack sign, String text) {
 		if (!FurnitureLabel.isSign(sign) || !facing.getAxis().isHorizontal()) {
 			return false;
@@ -111,56 +169,101 @@ public class BarrelTile extends TileEntity implements ITickable, net.minecraftfo
 		return true;
 	}
 
+	/**
+	 * Detaches the label and schedules contents synchronization.
+	 * @return stored sign item, or null if no label was present
+	 */
 	public ItemStack removeLabel() {
 		ItemStack sign = this.label.remove();
 		this.markForContentsUpdate();
 		return sign;
 	}
 
+	/**
+	 * Opts a subclass into dry-goods storage. The base fluid vessel returns false.
+	 * @return whether dry-goods insertion is supported
+	 */
 	public boolean isBulkBarrel() { return false; }
 
 	/** Return null for appliances with their own processing rules. */
 	public ResourceLocation getAgingVesselType() { return BarrelRecipe.BARREL; }
 
-	/** Registering a recipe for this vessel type enables batch processing. */
+	/** Both the vessel and a registered recipe must explicitly enable item processing. */
 	public boolean isBatchProcessingEnabled() {
 		ResourceLocation vessel = this.getAgingVesselType();
-		return vessel != null && BarrelAgingRegistry.hasRecipes(vessel);
+		return this.definition.allowsItemProcessing() && vessel != null && BarrelAgingRegistry.hasRecipes(vessel);
 	}
 
+	/**
+	 * Gets the optional ingredient/result inventory. Slot availability is separately controlled by the processing definition.
+	 * @return live batch inventory
+	 */
 	public ItemStackHandler getBatchInventory() { return this.batch.inventory(); }
+	/**
+	 * Gets the status key for an active batch.
+	 * @return batch status, or an empty string when inactive
+	 */
 	public String getBatchStatus() { return this.hasActiveBatch() ? this.batch.status() : ""; }
+	/**
+	 * Checks whether ingredient or result items occupy batch storage.
+	 * @return whether either slot contains items
+	 */
 	public boolean hasBatchItems() { return this.batch.hasItems(); }
 
 	private boolean hasActiveBatch() {
 		return this.batch.ownsSeal() && this.isBatchProcessingEnabled();
 	}
 
+	/**
+	 * Checks the held ingredient against registered recipes and the vessel's fluid, seal and storage state.
+	 * @param stack proposed ingredient
+	 * @return whether it can be added now
+	 */
 	public boolean canAddBatchIngredient(ItemStack stack) {
-		return this.getAgingVesselType() != null && !this.isSealed()
+		return this.isBatchProcessingEnabled() && !this.isSealed()
 			&& this.bulkStorage.getCount() == 0
 			&& BarrelAgingRegistry.acceptsIngredient(this.getAgingVesselType(), this.getFluidDirect(), stack);
 	}
 
+	/**
+	 * Copies the tank's fluid, including amount and NBT.
+	 * @return fluid copy, or null when empty
+	 */
 	@Nullable
 	public FluidStack getFluid() {
 		FluidStack fluid = this.tank.getFluid();
 		return fluid == null ? null : fluid.copy();
 	}
 
+	/**
+	 * Exposes the tank's live fluid for internal aging and processing. Changes require the appropriate update notification.
+	 * @return live fluid, or null when empty
+	 */
 	@Nullable
 	protected FluidStack getFluidDirect() {
 		return this.tank.getFluid();
 	}
 
+	/**
+	 * Gets the stored fluid volume.
+	 * @return amount in millibuckets
+	 */
 	public int getFluidAmount() {
 		return this.tank.getFluidAmount();
 	}
 
+	/**
+	 * Gets the tank's maximum fluid volume.
+	 * @return capacity in millibuckets
+	 */
 	public int getCapacity() {
 		return this.tank.getCapacity();
 	}
 
+	/**
+	 * Copies and sanitizes replacement tank data, then schedules synchronization. Nonempty fluid is rejected while dry goods are stored.
+	 * @param fluid replacement fluid, or null to empty the tank
+	 */
 	protected void setFluid(@Nullable FluidStack fluid) {
 		if (fluid != null && fluid.amount > 0 && this.bulkStorage.getCount() > 0) {
 			return;
@@ -171,22 +274,50 @@ public class BarrelTile extends TileEntity implements ITickable, net.minecraftfo
 		this.markForFluidUpdate();
 	}
 
+	/**
+	 * Gets the content mod's translated vessel title.
+	 * @return translation key from the vessel definition
+	 */
 	public String getContainerNameKey() {
-		return "container.skysfurniturecore.barrel";
+		return this.definition.getTitle();
 	}
 
+	/**
+	 * Gets the content mod's dry-goods screen title.
+	 * @return translation key from the vessel definition
+	 */
+	public String getBulkStorageTitleKey() {
+		return this.definition.getBulkStorageTitle();
+	}
+
+	/**
+	 * Checks fluid emptiness only; dry goods and batch inventory are separate.
+	 * @return whether the tank contains no fluid
+	 */
 	public boolean isEmpty() {
 		return this.getFluidAmount() <= 0;
 	}
 
+	/**
+	 * Checks the effective seal flag; an empty fluid tank cannot remain sealed.
+	 * @return whether the vessel is sealed and contains fluid
+	 */
 	public boolean isSealed() {
 		return this.sealed && !this.isEmpty();
 	}
 
+	/**
+	 * Checks whether the fluid tank is nonempty and currently open.
+	 * @return whether sealing is allowed
+	 */
 	public boolean canSeal() {
 		return !this.sealed && this.getFluidAmount() > 0;
 	}
 
+	/**
+	 * Changes the seal state and updates batch/aging progress when opening or sealing. Sealing an empty tank is ignored. Call on the server.
+	 * @param sealed desired seal state
+	 */
 	public void setSealed(boolean sealed) {
 		if (sealed && !this.sealed && !this.canSeal()) {
 			return;
@@ -212,10 +343,17 @@ public class BarrelTile extends TileEntity implements ITickable, net.minecraftfo
 		this.markForFluidUpdate();
 	}
 
+	/**
+	 * Switches between open and sealed through the normal sealing rules.
+	 */
 	public void toggleSealed() {
 		this.setSealed(!this.sealed);
 	}
 
+	/**
+	 * Gets elapsed progress for the active batch or fluid-aging policy, using synchronized values on the client.
+	 * @return elapsed ticks, or zero without an applicable policy
+	 */
 	public int getAgeProgress() {
 		if (this.world != null && this.world.isRemote) {
 			return this.clientAgeProgress;
@@ -226,6 +364,10 @@ public class BarrelTile extends TileEntity implements ITickable, net.minecraftfo
 		return policy == null ? 0 : policy.progress(this.getFluidDirect());
 	}
 
+	/**
+	 * Gets the duration of the active batch or aging level, using synchronized values on the client.
+	 * @return total ticks, or zero without an applicable policy
+	 */
 	public int getAgeProgressTotal() {
 		if (this.world != null && this.world.isRemote) {
 			return this.clientAgeProgressTotal;
@@ -236,32 +378,60 @@ public class BarrelTile extends TileEntity implements ITickable, net.minecraftfo
 		return policy == null ? 0 : policy.progressTotal(this.getFluidDirect());
 	}
 
+	/**
+	 * Asks the fluid policy for the next aging level's display name.
+	 * @return policy name, or an empty string when no policy exists
+	 */
 	public String getNextAgeLevelName() {
 		FluidStack fluid = this.getFluid();
 		FluidAgingRegistry.Policy policy = FluidAgingRegistry.find(fluid);
 		return policy == null ? "" : policy.nextLevelName(fluid);
 	}
 
+	/**
+	 * Checks that this tile still occupies its position and the player is within eight blocks.
+	 * @param player player attempting access
+	 * @return whether the screen may remain open
+	 */
 	public boolean isUsableByPlayer(EntityPlayer player) {
 		return this.world.getTileEntity(this.pos) != this ? false
 			: player.getDistanceSq(this.pos.getX() + 0.5D, this.pos.getY() + 0.5D,
 				this.pos.getZ() + 0.5D) <= 64.0D;
 	}
 
+	/**
+	 * Checks that a fluid stack and its fluid type exist; amount is not checked here.
+	 * @param fluid proposed fluid
+	 * @return whether it identifies a fluid
+	 */
 	public static boolean isAllowedFluid(@Nullable FluidStack fluid) {
 		return fluid != null && fluid.getFluid() != null;
 	}
 
+	/**
+	 * Reads fluid from a vessel item's saved tank compound.
+	 * @param stack vessel item
+	 * @return decoded fluid, or null without tank data
+	 */
 	@Nullable
 	public static FluidStack getFluidFromItemStack(ItemStack stack) {
 		NBTTagCompound tankTag = getTankTag(stack);
 		return tankTag == null ? null : FluidStack.loadFluidStackFromNBT(tankTag);
 	}
 
+	/**
+	 * Checks for the saved batch compound on a vessel item.
+	 * @param stack candidate item
+	 * @return whether batch data is present
+	 */
 	public static boolean hasBatchData(ItemStack stack) {
 		return stack != null && stack.hasTagCompound() && stack.getTagCompound().hasKey(BarrelBatch.TAG, 10);
 	}
 
+	/**
+	 * Writes fluid, seal and batch state to a vessel item, removing obsolete empty-state tags. Does not serialize dry goods or labels here.
+	 * @param stack destination item; null is ignored
+	 */
 	public void writeToItemStack(ItemStack stack) {
 		if (stack == null) {
 			return;
@@ -291,6 +461,10 @@ public class BarrelTile extends TileEntity implements ITickable, net.minecraftfo
 		stack.setTagCompound(tag);
 	}
 
+	/**
+	 * Restores fluid, seal and batch state from an item, sanitizes the tank and schedules synchronization. Does nothing while dry goods are stored.
+	 * @param stack source item, or null for empty data
+	 */
 	public void readFromItemStack(ItemStack stack) {
 		if (this.bulkStorage.getCount() > 0) {
 			return;
@@ -311,6 +485,9 @@ public class BarrelTile extends TileEntity implements ITickable, net.minecraftfo
 		this.markForFluidUpdate();
 	}
 
+	/**
+	 * Marks vessel contents dirty and schedules the normal client contents update.
+	 */
 	public void markForFluidUpdate() {
 		this.markForContentsUpdate();
 	}
@@ -362,6 +539,15 @@ public class BarrelTile extends TileEntity implements ITickable, net.minecraftfo
 	public void readFromNBT(NBTTagCompound compound) {
 		super.readFromNBT(compound);
 
+		if (this.getClass() == BarrelTile.class) {
+			VesselDefinition.Builder settings = VesselDefinition.builder()
+				.fluidCapacityMb(compound.getInteger("VesselCapacity") > 0 ? compound.getInteger("VesselCapacity") : this.getCapacity())
+				.titleKey(compound.hasKey("VesselTitle", 8) ? compound.getString("VesselTitle") : this.definition.getTitle())
+				.bulkStorageTitleKey(compound.hasKey("VesselBulkTitle", 8)
+					? compound.getString("VesselBulkTitle") : this.definition.getBulkStorageTitle());
+			if (compound.getBoolean("VesselItemProcessing") || this.definition.allowsItemProcessing()) settings.allowItemProcessing();
+			this.definition = settings.build();
+		}
 		if (this.getClass() == BarrelTile.class && compound.getInteger("VesselCapacity") > 0) {
 			this.tank.setCapacity(compound.getInteger("VesselCapacity"));
 		}
@@ -384,7 +570,12 @@ public class BarrelTile extends TileEntity implements ITickable, net.minecraftfo
 	@Override
 	public NBTTagCompound writeToNBT(NBTTagCompound compound) {
 		super.writeToNBT(compound);
-		if (this.getClass() == BarrelTile.class && this.getCapacity() != CAPACITY) {
+		if (this.getClass() == BarrelTile.class) {
+			compound.setBoolean("VesselItemProcessing", this.definition.allowsItemProcessing());
+			compound.setString("VesselTitle", this.definition.getTitle());
+			compound.setString("VesselBulkTitle", this.definition.getBulkStorageTitle());
+		}
+		if (this.getClass() == BarrelTile.class && this.getCapacity() != DEFAULT_CAPACITY) {
 			compound.setInteger("VesselCapacity", this.getCapacity());
 		}
 		compound.setTag(TANK_TAG, this.tank.writeToNBT(new NBTTagCompound()));
@@ -402,6 +593,11 @@ public class BarrelTile extends TileEntity implements ITickable, net.minecraftfo
 		return compound;
 	}
 
+	/**
+	 * Reads one of the three integer fields synchronized by the barrel container.
+	 * @param id field identifier
+	 * @return current value, or zero for an unknown field
+	 */
 	public int getField(int id) {
 		switch (id) {
 		case FIELD_AGE_PROGRESS:
@@ -415,6 +611,11 @@ public class BarrelTile extends TileEntity implements ITickable, net.minecraftfo
 		}
 	}
 
+	/**
+	 * Applies a synchronized progress, duration or seal value on the client.
+	 * @param id field identifier
+	 * @param value received integer value
+	 */
 	public void setField(int id, int value) {
 		switch (id) {
 		case FIELD_AGE_PROGRESS:
@@ -431,6 +632,10 @@ public class BarrelTile extends TileEntity implements ITickable, net.minecraftfo
 		}
 	}
 
+	/**
+	 * Gets the number of synchronized integer fields.
+	 * @return three fields: elapsed ticks, total ticks and sealed state
+	 */
 	public int getFieldCount() {
 		return 3;
 	}
@@ -550,7 +755,7 @@ public class BarrelTile extends TileEntity implements ITickable, net.minecraftfo
 		public int fill(FluidStack resource, boolean doFill) {
 			boolean staleSeal = BarrelTile.this.sealed && BarrelTile.this.isEmpty();
 
-			if (BarrelTile.this.bulkStorage.getCount() > 0 || BarrelTile.this.sealed && !staleSeal) {
+			if (BarrelTile.this.bulkStorage.getCount() > 0 || BarrelTile.this.isSealed()) {
 				return 0;
 			}
 
@@ -567,13 +772,13 @@ public class BarrelTile extends TileEntity implements ITickable, net.minecraftfo
 		@Override
 		@Nullable
 		public FluidStack drain(FluidStack resource, boolean doDrain) {
-			return BarrelTile.this.sealed ? null : BarrelTile.this.tank.drain(resource, doDrain);
+			return BarrelTile.this.isSealed() ? null : BarrelTile.this.tank.drain(resource, doDrain);
 		}
 
 		@Override
 		@Nullable
 		public FluidStack drain(int maxDrain, boolean doDrain) {
-			return BarrelTile.this.sealed ? null : BarrelTile.this.tank.drain(maxDrain, doDrain);
+			return BarrelTile.this.isSealed() ? null : BarrelTile.this.tank.drain(maxDrain, doDrain);
 		}
 	}
 

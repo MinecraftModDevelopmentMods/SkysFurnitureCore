@@ -8,16 +8,40 @@ import net.minecraftforge.fluids.FluidStack;
 
 /** One sealed batch. Inputs and outputs are snapshots of the registering mod's stacks. */
 public final class BarrelRecipe {
+
+	/**
+	 * Default vessel category for ordinary barrel batch recipes.
+	 */
 	public static final ResourceLocation BARREL = new ResourceLocation("skysfurniturecore", "barrel");
 
+	/**
+	 * Stable registry identity of this recipe, also used to resume saved processing.
+	 */
 	public final ResourceLocation id;
+	/**
+	 * Vessel category allowed to execute this recipe.
+	 */
 	public final ResourceLocation vessel;
+	/**
+	 * Required sealed processing time in world ticks.
+	 */
 	public final int ticks;
 	private final FluidStack liquid;
 	private final ItemStack ingredient;
 	private final FluidStack fluidResult;
 	private final ItemStack itemResult;
 
+	/**
+	 * Creates a batch recipe, copying all fluid and item inputs and outputs. At least one result is required.
+	 * @param id unique non-null recipe identity
+	 * @param vessel non-null vessel category
+	 * @param liquid required positive fluid input
+	 * @param ingredient optional item input
+	 * @param ticks positive sealed processing duration
+	 * @param fluidResult optional positive fluid output
+	 * @param itemResult optional item output
+	 * @throws IllegalArgumentException if duration, inputs or results are invalid
+	 */
 	public BarrelRecipe(ResourceLocation id, ResourceLocation vessel, FluidStack liquid, ItemStack ingredient,
 			int ticks, FluidStack fluidResult, ItemStack itemResult) {
 		this.id = Objects.requireNonNull(id);

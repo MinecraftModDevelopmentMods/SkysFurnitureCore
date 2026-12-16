@@ -1,0 +1,87 @@
+tasks.register('verifyFurnitureContracts') {
+    group = 'verification'
+    description = 'Checks the extracted save, colour, resource and server boundaries.'
+    doLast {
+        String colourSource = file(
+                'src/main/java/zone/moddev/mc/skysfurniturecore/api/upholstery/PaddedBenchColour.java')
+                .getText('UTF-8')
+        String tileSource = file(
+                'src/main/java/zone/moddev/mc/skysfurniturecore/api/upholstery/PaddedBenchTile.java')
+                .getText('UTF-8')
+        String itemSource = file(
+                'src/main/java/zone/moddev/mc/skysfurniturecore/api/item/ItemBlockPaddedBench.java')
+                .getText('UTF-8')
+        String colourHelperSource = file(
+                'src/main/java/zone/moddev/mc/skysfurniturecore/api/upholstery/PaddedBenchColourHelper.java')
+                .getText('UTF-8')
+        String paddedBenchSource = file(
+                'src/main/java/zone/moddev/mc/skysfurniturecore/api/seating/PaddedBenchBlock.java')
+                .getText('UTF-8')
+        String paddedBackBenchSource = file(
+                'src/main/java/zone/moddev/mc/skysfurniturecore/api/seating/PaddedBackBenchBlock.java')
+                .getText('UTF-8')
+        String modelLoaderSource = file(
+                'src/main/java/zone/moddev/mc/skysfurniturecore/client/model/PaddedBenchModelLoader.java')
+                .getText('UTF-8')
+        if (tileSource.contains('implements ITickable')
+                || !colourHelperSource.contains('public static final String COLOUR_TAG = "Color";')
+                || !tileSource.contains('oldState.getBlock() != newState.getBlock()')) {
+            throw new GradleException('Padded colour storage must be non-ticking, stable, and survive state changes')
+        }
+        if (!itemSource.contains('this.setHasSubtypes(true);')
+                || !itemSource.contains('PaddedBenchColour.creativeOrder()')
+                || !itemSource.contains('PaddedBenchColourHelper.getColour(stack)')
+                || !itemSource.contains('PaddedBenchColourHelper.setColour(')
+                || !colourHelperSource.contains('tag.setString(COLOUR_TAG')
+                || !paddedBenchSource.contains('PaddedBenchColourHelper.getDrops')
+                || !paddedBenchSource.contains('PaddedBenchColourHelper.getPickBlock')
+                || !paddedBackBenchSource.contains('PaddedBenchColourHelper.getDrops')
+                || !paddedBackBenchSource.contains('PaddedBenchColourHelper.getPickBlock')) {
+            throw new GradleException('Padded item colour metadata and NBT must survive recipes, creative selection, placement, drops, and pick block')
+        }
+        if (!colourSource.contains('LIGHT_GRAY(8, 8, "light_gray", "silver")')
+                || !modelLoaderSource.contains('wool_colored_')
+                || !modelLoaderSource.contains('models/padded/')
+                || !modelLoaderSource.contains('models/item/padded/')
+                || !modelLoaderSource.contains('models/block/padded/')
+                || !modelLoaderSource.contains('"block/" + delegatePath')
+                || !modelLoaderSource.contains('@SideOnly(Side.CLIENT)')) {
+            throw new GradleException('Padded model loader must use client-only legacy wool textures')
+        }
+
+        fileTree('src/main/java').matching { include '**/*.java' }.each { source ->
+            if (source.getText('UTF-8').contains('zone.moddev.mc.ironagefurniture')) {
+                throw new GradleException("Core must be independent of IAF: "+source)
+            }
+        }
+        fileTree('src/main/resources').matching { include '**/*.json' }.each { resource ->
+            if (resource.getText('UTF-8').contains('ironagefurniture:')) {
+                throw new GradleException("Core cannot depend on IAF assets: "+resource)
+            }
+        }
+        [
+            'api/block/BedsideCabinetBlock.java', 'api/block/HalfCabinetBlock.java',
+            'api/block/DrawerUnitBlock.java', 'api/storage/DrawerStorageTile.java',
+            'api/bedding/WoodBedBlock.java', 'api/bedding/CanopyBedBlock.java',
+            'api/bedding/WoodBedPart.java', 'api/bedding/CanopyBedPart.java',
+            'api/seating/ChairPart.java',
+            'api/lighting/LightVariant.java', 'api/lighting/LightingFamily.java'
+        ].each { String contentClass ->
+            if (file("src/main/java/zone/moddev/mc/skysfurniturecore/${contentClass}").exists()) {
+                throw new GradleException("A content design or catalogue was returned to Core: ${contentClass}")
+            }
+        }
+        ['books': 5, 'records': 10].each { String kind, int capacity ->
+            (1..capacity).each { int count ->
+                File model = file("src/main/resources/assets/skysfurniturecore/models/block/shelving_media/${kind}_${count}.json")
+                if (!model.isFile()) {
+                    throw new GradleException("Core must ship shared media models without IAF's generated resource pack: ${model.name}")
+                }
+            }
+        }
+    }
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('verifyFurnitureContracts')
+}

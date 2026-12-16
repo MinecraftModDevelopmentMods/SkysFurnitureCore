@@ -24,13 +24,47 @@ import net.minecraftforge.fml.relauncher.SideOnly;
 
 /** A reusable lit/unlit lamp. A child supplies the shape, art and optional effects. */
 public class LampBlock extends HorizontalFurnitureBlock {
+
+	/**
+	 * Saved lit/unlit state controlling light emission and client effects.
+	 */
 	public static final PropertyBool LIT = PropertyBool.create("lit");
 	private final int brightness;
 	private final AxisAlignedBB shape;
 	private Mount mount = Mount.FREE;
 
-	public enum Mount { FREE, FLOOR, WALL, CEILING }
+	/**
+	 * Support direction policy for a generic lamp.
+	 */
+	public enum Mount {
+		/**
+		 * Lamp requires no supporting face.
+		 */
+		FREE,
 
+		/**
+		 * Lamp requires support from below.
+		 */
+		FLOOR,
+
+		/**
+		 * Lamp requires horizontal wall support.
+		 */
+		WALL,
+
+		/**
+		 * Lamp requires support from above.
+		 */
+		CEILING
+	}
+
+	/**
+	 * Creates an unlit lamp with a canonical outline and a fixed lit brightness.
+	 * @param material Minecraft block material
+	 * @param brightness lit light level from 0 to 15
+	 * @param shape non-null north-oriented outline in block units
+	 * @throws IllegalArgumentException if brightness is outside 0 to 15
+	 */
 	public LampBlock(Material material, int brightness, AxisAlignedBB shape) {
 		super(material);
 		if (brightness < 0 || brightness > 15) throw new IllegalArgumentException("Light level must be 0 to 15");
@@ -112,6 +146,13 @@ public class LampBlock extends HorizontalFurnitureBlock {
 		if (state.getValue(LIT)) this.displayLitEffects(state, world, pos, random);
 	}
 
+	/**
+	 * Client-only hook for particles or sounds while the lamp is lit. The default adds no effects.
+	 * @param state current lamp state
+	 * @param world client world
+	 * @param pos lamp position
+	 * @param random client display random source
+	 */
 	@SideOnly(Side.CLIENT)
 	protected void displayLitEffects(IBlockState state, World world, BlockPos pos, Random random) { }
 

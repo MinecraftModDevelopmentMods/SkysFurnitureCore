@@ -3,14 +3,14 @@ package zone.moddev.mc.skysfurniturecore.client.render;
 import java.util.HashSet;
 import java.util.Set;
 
-import zone.moddev.mc.skysfurniturecore.SkysFurnitureCore;
 import zone.moddev.mc.skysfurniturecore.api.surface.VanillaSurfaceFoods;
 import zone.moddev.mc.skysfurniturecore.api.surface.VanillaSurfaceFoods.Food;
+import zone.moddev.mc.skysfurniturecore.SkysFurnitureCore;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.block.model.IBakedModel;
 import net.minecraft.client.renderer.block.model.ModelResourceLocation;
+import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.item.Item;
@@ -28,8 +28,12 @@ import net.minecraftforge.fml.relauncher.SideOnly;
 /** Baked food models used only on furniture surfaces. */
 @SideOnly(Side.CLIENT)
 public final class VanillaFoodRenderer implements SurfaceRenderRegistry.Renderer {
+
 	private static final ResourceLocation TEXTURE = new ResourceLocation(SkysFurnitureCore.MODID, "blocks/surface_foods");
 
+	/**
+	 * Registers vanilla food renderers and model-resource handlers on the client.
+	 */
 	public static void register() {
 		VanillaFoodRenderer renderer = new VanillaFoodRenderer();
 		Set<Item> registered = new HashSet<>();
@@ -39,11 +43,19 @@ public final class VanillaFoodRenderer implements SurfaceRenderRegistry.Renderer
 		MinecraftForge.EVENT_BUS.register(renderer);
 	}
 
+	/**
+	 * Registers the common vanilla food model texture.
+	 * @param event client atlas preparation event
+	 */
 	@SubscribeEvent
 	public void stitch(TextureStitchEvent.Pre event) {
 		event.getMap().registerSprite(TEXTURE);
 	}
 
+	/**
+	 * Bakes every data-driven vanilla food model into the client registry.
+	 * @param event client model-bake event
+	 */
 	@SubscribeEvent
 	public void bake(ModelBakeEvent event) {
 		for (Food food : VanillaSurfaceFoods.all()) {

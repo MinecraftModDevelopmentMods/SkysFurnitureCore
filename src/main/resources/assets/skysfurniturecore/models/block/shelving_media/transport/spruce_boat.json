@@ -1,0 +1,6 @@
+{
+  "parent": "skysfurniturecore:block/shelving_media/transport/oak_boat",
+  "textures": {
+    "wood": "minecraft:blocks/planks_spruce"
+  }
+}

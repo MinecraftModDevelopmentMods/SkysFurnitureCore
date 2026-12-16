@@ -1,6 +1,5 @@
 package zone.moddev.mc.skysfurniturecore.api.seating;
 
-
 import net.minecraft.block.BlockHorizontal;
 import net.minecraft.block.material.Material;
 import net.minecraft.util.EnumFacing;
@@ -13,11 +12,21 @@ import net.minecraft.util.math.AxisAlignedBB;
  */
 public class HorizontalFurnitureBlock extends BlockHorizontal {
 
+	/**
+	 * Creates a block using the shared horizontal facing property.
+	 * @param materialIn Minecraft material
+	 */
 	public HorizontalFurnitureBlock(Material materialIn) {
 		super(materialIn);
 	}
 
-	protected static AxisAlignedBB rotateNorthBounds(AxisAlignedBB box, EnumFacing facing) {
+	/**
+	 * Rotates canonical north-facing geometry around the horizontal block center.
+	 * @param box block-local box in block units
+	 * @param facing target horizontal facing
+	 * @return rotated box
+	 */
+	public static AxisAlignedBB rotateNorthBounds(AxisAlignedBB box, EnumFacing facing) {
 		switch (facing) {
 		case EAST:
 			return new AxisAlignedBB(1 - box.maxZ, box.minY, box.minX, 1 - box.minZ, box.maxY, box.maxX);
@@ -30,6 +39,12 @@ public class HorizontalFurnitureBlock extends BlockHorizontal {
 		}
 	}
 
+	/**
+	 * Applies the historical Rotation-based box transform retained for existing callers. New geometry should use rotateNorthBounds with an explicit facing.
+	 * @param rotation legacy rotation value
+	 * @param bbIn input box
+	 * @return legacy transformed box
+	 */
 	public static AxisAlignedBB RotateBB(Rotation rotation, AxisAlignedBB bbIn)
 	{
 		switch (rotation)

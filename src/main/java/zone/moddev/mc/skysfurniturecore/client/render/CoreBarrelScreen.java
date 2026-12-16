@@ -4,16 +4,27 @@ import java.io.IOException;
 
 import zone.moddev.mc.skysfurniturecore.api.vessel.BarrelContainer;
 import zone.moddev.mc.skysfurniturecore.api.vessel.BarrelTile;
+import zone.moddev.mc.skysfurniturecore.api.vessel.FluidAgingRegistry;
 
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.entity.player.InventoryPlayer;
+import net.minecraft.inventory.Slot;
 import net.minecraftforge.fluids.FluidStack;
 
+/**
+ * Client fluid-vessel screen using common vessel state without referencing a child mod's GUI classes.
+ */
 public final class CoreBarrelScreen extends GuiContainer {
+
 	private final BarrelTile tile;
 
+	/**
+	 * Creates a vessel screen with optional batch inventory slots.
+	 * @param tile target vessel
+	 * @param inventory local player inventory
+	 */
 	public CoreBarrelScreen(BarrelTile tile, InventoryPlayer inventory) {
 		this(tile, new BarrelContainer(tile, inventory));
 	}
@@ -45,7 +56,7 @@ public final class CoreBarrelScreen extends GuiContainer {
 	protected void drawGuiContainerForegroundLayer(int mouseX, int mouseY) {
 		this.fontRendererObj.drawString(I18n.format(this.tile.getContainerNameKey()), 8, 9, 0x333333);
 		FluidStack fluid = this.tile.getFluid();
-		String contents = fluid == null ? text("empty") : fluid.getLocalizedName() + "  " + fluid.amount + " mB";
+		String contents = fluid == null ? text("empty") : FluidAgingRegistry.getDisplayName(fluid) + "  " + fluid.amount + " mB";
 		this.fontRendererObj.drawString(contents, 8, 28, 0x333333);
 		String status = this.tile.getBatchStatus();
 		if (!status.isEmpty()) this.fontRendererObj.drawString(text(status), 8, 116, 0x333333);
@@ -54,7 +65,7 @@ public final class CoreBarrelScreen extends GuiContainer {
 	@Override
 	protected void drawGuiContainerBackgroundLayer(float partialTicks, int mouseX, int mouseY) {
 		drawRect(this.guiLeft, this.guiTop, this.guiLeft + this.xSize, this.guiTop + this.ySize, 0xFFC8B38A);
-		for (net.minecraft.inventory.Slot slot : this.inventorySlots.inventorySlots) {
+		for (Slot slot : this.inventorySlots.inventorySlots) {
 			int x = this.guiLeft + slot.xPos;
 			int y = this.guiTop + slot.yPos;
 			drawRect(x - 1, y - 1, x + 17, y + 17, 0xFFA18B67);

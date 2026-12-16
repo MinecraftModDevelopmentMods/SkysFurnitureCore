@@ -10,7 +10,11 @@ import net.minecraft.network.NetworkManager;
 import net.minecraft.network.play.server.SPacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
 
+/**
+ * Minimal persistent surface host for blocks that only need loose item displays.
+ */
 public final class SurfaceTile extends TileEntity implements SurfaceSettingHost {
+
 	private final SurfaceSetting surface = new SurfaceSetting();
 
 	@Override public SurfaceSetting getSurfaceSetting() { return this.surface; }

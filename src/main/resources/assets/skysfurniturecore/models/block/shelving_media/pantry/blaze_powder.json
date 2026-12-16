@@ -1,0 +1,7 @@
+{
+  "parent": "skysfurniturecore:block/shelving_media/pantry/ingredient_bowl",
+  "textures": {
+    "fill": "minecraft:blocks/wool_colored_orange",
+    "grain": "minecraft:blocks/wool_colored_yellow"
+  }
+}

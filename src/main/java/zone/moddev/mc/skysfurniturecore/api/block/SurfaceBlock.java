@@ -17,8 +17,14 @@ import net.minecraft.world.World;
 
 /** A simple, single-board display host. Child mods supply the block model. */
 public class SurfaceBlock extends Block {
+
 	private final AxisAlignedBB bounds;
 
+	/**
+	 * Creates a minimal block with a fixed outline and surface storage.
+	 * @param material Minecraft block material
+	 * @param bounds fixed block-local outline in block units
+	 */
 	public SurfaceBlock(Material material, AxisAlignedBB bounds) {
 		super(material);
 		this.bounds = bounds;

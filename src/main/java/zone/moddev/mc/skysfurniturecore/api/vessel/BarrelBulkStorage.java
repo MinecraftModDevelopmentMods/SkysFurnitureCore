@@ -15,6 +15,7 @@ import net.minecraftforge.items.ItemHandlerHelper;
 
 /** A single kind of solid stored in bulk, with normal-sized stacks at the interaction boundaries. */
 public final class BarrelBulkStorage {
+
 	private static final Map<Item, Integer> REGISTERED_ITEMS = new IdentityHashMap<>();
 	private static final Map<Item, Integer> GRANULAR_COLOURS = new IdentityHashMap<>();
 	private static boolean frozen;
@@ -34,6 +35,11 @@ public final class BarrelBulkStorage {
 		this.barrel = barrel;
 	}
 
+	/**
+	 * Looks up a registered dry-goods capacity, then the built-in vanilla item rules.
+	 * @param stack candidate item, including variant
+	 * @return number of items the barrel can hold, or zero when unsupported
+	 */
 	public static int capacityFor(ItemStack stack) {
 		if (stack == null || stack.stackSize <= 0) {
 			return 0;
@@ -87,14 +93,25 @@ public final class BarrelBulkStorage {
 		return stack == null ? null : GRANULAR_COLOURS.get(stack.getItem());
 	}
 
+	/**
+	 * Closes dry-goods item registration after addon contributions.
+	 */
 	public static void freeze() {
 		frozen = true;
 	}
 
+	/**
+	 * Gets the total stored quantity, independent of the one-item display sample.
+	 * @return stored item count
+	 */
 	public int getCount() {
 		return this.count;
 	}
 
+	/**
+	 * Gets the capacity for the current dry-goods type.
+	 * @return maximum quantity, or zero when empty
+	 */
 	public int getCapacity() {
 		return capacityFor(this.contents);
 	}
@@ -104,10 +121,20 @@ public final class BarrelBulkStorage {
 		return this.revision;
 	}
 
+	/**
+	 * Copies the stored one-item sample, including its variant and NBT. Use getCount for the bulk quantity.
+	 * @return sample copy, or null when empty
+	 */
 	public ItemStack getStack() {
 		return this.contents == null ? null : this.contents.copy();
 	}
 
+	/**
+	 * Accepts matching dry goods when the vessel supports bulk storage and contains no fluid or batch items. Does not shrink the caller's stack.
+	 * @param stack offered items
+	 * @param simulate whether to calculate acceptance without changing storage
+	 * @return number accepted; callers remove that amount from the source stack
+	 */
 	public int deposit(ItemStack stack, boolean simulate) {
 		int capacity = capacityFor(stack);
 		if (capacity == 0 || !this.barrel.isBulkBarrel() || !simulate && this.barrel.getWorld().isRemote
@@ -130,6 +157,12 @@ public final class BarrelBulkStorage {
 		return amount;
 	}
 
+	/**
+	 * Retrieves at most the requested amount of stored dry goods. Real withdrawals require the server world.
+	 * @param amount maximum quantity to retrieve
+	 * @param simulate whether to leave storage unchanged
+	 * @return exact item stack, or null when nothing can be withdrawn
+	 */
 	public ItemStack withdraw(int amount, boolean simulate) {
 		ItemStack stack = this.barrel.isBulkBarrel() && (simulate || !this.barrel.getWorld().isRemote)
 			? this.peek(amount) : null;

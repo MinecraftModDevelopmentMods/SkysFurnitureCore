@@ -1,0 +1,6 @@
+{
+  "parent": "skysfurniturecore:block/shelving_media/arrow",
+  "textures": {
+    "head": "minecraft:blocks/gold_block"
+  }
+}

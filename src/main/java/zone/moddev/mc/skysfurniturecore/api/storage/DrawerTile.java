@@ -19,8 +19,8 @@ import net.minecraft.network.NetworkManager;
 import net.minecraft.network.play.server.SPacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.EnumFacing;
-import net.minecraft.util.SoundCategory;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.SoundCategory;
 import net.minecraft.world.ILockableContainer;
 import net.minecraft.world.LockCode;
 import net.minecraft.world.World;
@@ -29,11 +29,19 @@ import net.minecraftforge.items.CapabilityItemHandler;
 import net.minecraftforge.items.wrapper.CombinedInvWrapper;
 import net.minecraftforge.items.wrapper.InvWrapper;
 
+/**
+ * Named independent drawer inventories with viewer-based open state and sided item capabilities.
+ */
 public abstract class DrawerTile extends TileEntity {
 	private final Map<String, Drawer> drawersByKey = new LinkedHashMap<>();
 	private final CombinedInvWrapper drawers;
 	private final CombinedInvWrapper front;
 
+	/**
+	 * Creates each named drawer and combines their inventories for automation.
+	 * @param definitions drawer definitions in stable saved/automation order
+	 * @throws IllegalArgumentException if drawer keys are duplicated
+	 */
 	protected DrawerTile(DrawerDefinition... definitions) {
 		InvWrapper[] inventories = new InvWrapper[definitions.length];
 		int index = 0;
@@ -54,14 +62,29 @@ public abstract class DrawerTile extends TileEntity {
 		};
 	}
 
+	/**
+	 * Gets a named drawer's live inventory.
+	 * @param key registered drawer key
+	 * @return inventory, or null for an unknown key
+	 */
 	public IInventory getDrawer(String key) {
 		return this.getDrawerContainer(key);
 	}
 
+	/**
+	 * Gets a named drawer's lockable screen container.
+	 * @param key registered drawer key
+	 * @return container, or null for an unknown key
+	 */
 	protected ILockableContainer getDrawerContainer(String key) {
 		return this.drawersByKey.get(key);
 	}
 
+	/**
+	 * Checks whether any player currently views a named drawer.
+	 * @param key registered drawer key
+	 * @return whether it has viewers
+	 */
 	public boolean isDrawerOpen(String key) {
 		Drawer drawer = this.drawersByKey.get(key);
 		return drawer != null && drawer.viewers > 0;
@@ -81,6 +104,11 @@ public abstract class DrawerTile extends TileEntity {
 		return super.getCapability(capability, facing);
 	}
 
+	/**
+	 * Checks a capability side against the block's horizontal front.
+	 * @param facing queried world side
+	 * @return whether it is the front face
+	 */
 	protected boolean isFront(EnumFacing facing) {
 		if (this.world == null || facing == null) return false;
 		IBlockState state = this.world.getBlockState(this.pos);
@@ -88,6 +116,9 @@ public abstract class DrawerTile extends TileEntity {
 			&& state.getValue(HorizontalFurnitureBlock.FACING) == facing;
 	}
 
+	/**
+	 * Sends an updated drawer display state from the server to watching clients.
+	 */
 	protected void syncDisplay() {
 		if (this.world != null && !this.world.isRemote) {
 			IBlockState state = this.world.getBlockState(this.pos);
@@ -141,6 +172,10 @@ public abstract class DrawerTile extends TileEntity {
 		this.world.markBlockRangeForRenderUpdate(this.pos, this.pos);
 	}
 
+	/**
+	 * Copies unresolved item data from every named drawer using each drawer's configured NBT key.
+	 * @return compound of unresolved drawer inventories
+	 */
 	public NBTTagCompound getUnresolvedItems() {
 		NBTTagCompound data = new NBTTagCompound();
 		this.drawersByKey.values().forEach(drawer -> drawer.inventoryData.writeUnresolved(data, drawer.definition.inventoryTag));
@@ -148,6 +183,10 @@ public abstract class DrawerTile extends TileEntity {
 		return data;
 	}
 
+	/**
+	 * Checks whether any drawer recovered unresolved items during its latest read.
+	 * @return whether items were recovered
+	 */
 	public boolean hasRestoredItems() {
 		return this.drawersByKey.values().stream().anyMatch(drawer -> drawer.inventoryData.hasRestoredItems());
 	}

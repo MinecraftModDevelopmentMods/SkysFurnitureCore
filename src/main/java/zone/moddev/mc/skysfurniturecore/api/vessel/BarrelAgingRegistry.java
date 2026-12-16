@@ -9,11 +9,17 @@ import net.minecraftforge.fluids.FluidStack;
 
 /** Register during initialization, after the input and output stacks have been registered. */
 public final class BarrelAgingRegistry {
+
 	private static final Map<ResourceLocation, BarrelRecipe> RECIPES = new LinkedHashMap<>();
 	private static boolean frozen;
 
 	private BarrelAgingRegistry() { }
 
+	/**
+	 * Registers a batch recipe before the registry is frozen. Recipe IDs must be unique.
+	 * @param recipe validated recipe to register
+	 * @throws IllegalStateException if null, duplicated or registered after freeze
+	 */
 	public static synchronized void register(BarrelRecipe recipe) {
 		if (frozen || recipe == null || RECIPES.containsKey(recipe.id)) {
 			throw new IllegalStateException("Invalid, duplicate or late barrel recipe registration");
@@ -21,6 +27,9 @@ public final class BarrelAgingRegistry {
 		RECIPES.put(recipe.id, recipe);
 	}
 
+	/**
+	 * Closes batch recipe registration after all content mods have contributed their recipes.
+	 */
 	public static synchronized void freeze() { frozen = true; }
 
 	static synchronized BarrelRecipe get(ResourceLocation id) { return RECIPES.get(id); }

@@ -7,8 +7,13 @@ import net.minecraft.world.World;
 
 /** Invisible occupancy entity. Existing mods can keep their own registered subclass. */
 public class FurnitureSeat extends Entity {
+
 	private BlockPos anchor = BlockPos.ORIGIN;
 
+	/**
+	 * Creates the small invisible mount entity used while a player sits.
+	 * @param world containing world
+	 */
 	public FurnitureSeat(World world) {
 		super(world);
 		this.height = 0.01F;
@@ -16,16 +21,31 @@ public class FurnitureSeat extends Entity {
 		this.noClip = true;
 	}
 
+	/**
+	 * Creates an unspawned seat anchored to a furniture block.
+	 * @param world containing world
+	 * @param pos immutable furniture anchor
+	 * @param height sitting position above the block origin in block units
+	 */
 	public FurnitureSeat(World world, BlockPos pos, double height) {
 		this(world);
 		this.anchor = pos.toImmutable();
 		this.setPosition(pos.getX() + 0.5D, pos.getY() + height, pos.getZ() + 0.5D);
 	}
 
+	/**
+	 * Gets the furniture block that owns this seat.
+	 * @return saved anchor position
+	 */
 	protected BlockPos getAnchor() {
 		return this.anchor;
 	}
 
+	/**
+	 * Checks the seat's furniture anchor rather than its floating-point entity position.
+	 * @param pos queried block
+	 * @return whether the seat belongs to that block
+	 */
 	public final boolean isAt(BlockPos pos) {
 		return this.getAnchor().equals(pos);
 	}

@@ -2,10 +2,9 @@ package zone.moddev.mc.skysfurniturecore.api.seating;
 
 import java.util.List;
 
-
-import net.minecraft.block.SoundType;
 import net.minecraft.block.material.Material;
 import net.minecraft.block.properties.IProperty;
+import net.minecraft.block.SoundType;
 import net.minecraft.block.state.BlockStateContainer;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.Entity;
@@ -19,18 +18,18 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 
-public class ChairBlock extends HorizontalFurnitureBlock {
+/**
+ * Seat interaction and collision base. Child mods define geometry and create their registered seat entity through a SeatDefinition.
+ */
+public abstract class ChairBlock extends HorizontalFurnitureBlock {
+
 	private static final int FIRE_SPREAD_SPEED = 5;
 	private static final int FLAMMABILITY = 20;
-	protected static final AxisAlignedBB BB = new AxisAlignedBB(0.1, 0.0, 0.1, 0.9, 1.6, 0.9);
-	protected static final AxisAlignedBB BASEBB = new AxisAlignedBB(0.1, 0.0, 0.1, 0.9, 0.5, 0.9);
-	protected static final AxisAlignedBB BACKEAST = new AxisAlignedBB(0.825, 0.6, 0.1, 0.9, 1.2, 0.9);
-	protected static final AxisAlignedBB BACKNORTH = RotateBB(Rotation.Ninty, BACKEAST);
-	protected static final AxisAlignedBB BACKSOUTH = RotateBB(Rotation.OneEighty, BACKEAST);
-	protected static final AxisAlignedBB BACKWEST = RotateBB(Rotation.TwoSeventy, BACKEAST);
-	private final double yOffset;
-	private AxisAlignedBB outline = BB;
-	private AxisAlignedBB[] collision;
+	/**
+	 * Defines outline, collision, seating height and entity creation.
+	 * @return seat definition
+	 */
+	public abstract SeatDefinition getSeatDefinition();
 
 	@Override
 	public int getFlammability(IBlockAccess world, BlockPos pos, EnumFacing face) {
@@ -55,7 +54,7 @@ public class ChairBlock extends HorizontalFurnitureBlock {
 			}
 		}
 
-		FurnitureSeat seat = this.createSeat(worldIn, pos, this.yOffset);
+		FurnitureSeat seat = this.createSeat(worldIn, pos, this.getSeatDefinition().getHeight(false));
 
 		if (!worldIn.spawnEntity(seat) || !playerIn.startRiding(seat)) {
 			seat.setDead();
@@ -66,27 +65,28 @@ public class ChairBlock extends HorizontalFurnitureBlock {
 		return true;
 	}
 
+	/**
+	 * Creates the definition's seat entity without spawning it into the world.
+	 * @param world containing world
+	 * @param pos supporting furniture position
+	 * @param yOffset seat height above the block origin in block units
+	 * @return newly created seat entity
+	 */
 	protected FurnitureSeat createSeat(World world, BlockPos pos, double yOffset) {
-		return new FurnitureSeat(world, pos, yOffset);
+		return this.getSeatDefinition().createSeat(world, pos, yOffset);
 	}
 
-	/** Shapes face north and are rotated to the placed block's facing. */
-	public final void setSeatShape(AxisAlignedBB outline, AxisAlignedBB... collision) {
-		this.outline = java.util.Objects.requireNonNull(outline);
-		this.collision = collision.clone();
+	/**
+	 * Creates a wooden seat using the child definition.
+	 * @param material Minecraft material
+	 * @param resistance stored blast resistance
+	 * @param hardness mining hardness
+	 */
+	protected ChairBlock(Material material, float resistance, float hardness) {
+		super(material);
+		InitChair(material, resistance, hardness);
 	}
-
-	protected final boolean hasConfiguredSeatShape() {
-		return this.collision != null;
-	}
-
-	public ChairBlock(Material materialIn, String name, float resistance, double yOffset, float hardness) {
-		super(materialIn);
-		this.yOffset = yOffset;
-		InitChair(materialIn, name, resistance, hardness);
-	}
-
-	private void InitChair(Material materialIn, String name, float resistance, float hardness) {
+	private void InitChair(Material materialIn, float resistance, float hardness) {
 		if (materialIn == Material.ROCK) {
 			this.setSoundType(SoundType.STONE);
 			this.setHarvestLevel("pickaxe", 0);
@@ -104,12 +104,6 @@ public class ChairBlock extends HorizontalFurnitureBlock {
 
 		this.blockResistance = resistance;
 		this.blockHardness = hardness;
-	}
-
-	public ChairBlock(Material materialIn, String name, float resistance, float hardness) {
-		super(materialIn);
-		this.yOffset = 0.3;
-		InitChair(materialIn, name, resistance, hardness);
 	}
 
 	@Override
@@ -164,38 +158,35 @@ public class ChairBlock extends HorizontalFurnitureBlock {
 	}
 
 	@Override
-	public AxisAlignedBB getBoundingBox(IBlockState state, IBlockAccess source, BlockPos pos)
-	{
-		return this.collision == null ? BB : rotateNorthBounds(this.outline, state.getValue(FACING));
+	public AxisAlignedBB getBoundingBox(IBlockState state, IBlockAccess source, BlockPos pos) {
+		return this.getSeatOutline(state);
+	}
+
+	/**
+	 * Gets the definition's outline for the state's facing.
+	 * @param state facing state
+	 * @return block-local outline
+	 */
+	protected AxisAlignedBB getSeatOutline(IBlockState state) {
+		return this.getSeatDefinition().getOutline(state.getValue(FACING));
+	}
+
+	/**
+	 * Gets the definition's collision boxes for the state's facing.
+	 * @param state facing state
+	 * @return block-local collision boxes
+	 */
+	protected List<AxisAlignedBB> getSeatCollisions(IBlockState state) {
+		return this.getSeatDefinition().getCollision(state.getValue(FACING));
 	}
 
 	@Override
-	public void addCollisionBoxToList(IBlockState state, World worldIn, BlockPos pos, AxisAlignedBB entityBox,
-			List<AxisAlignedBB> collidingBoxes, Entity entityIn) {
-
-		if (!(entityIn instanceof FurnitureSeat)) {
-			if (this.collision != null) {
-				for (AxisAlignedBB box : this.collision) {
-					addCollisionBoxToList(pos, entityBox, collidingBoxes, rotateNorthBounds(box, state.getValue(FACING)));
-				}
-				return;
+	public void addCollisionBoxToList(IBlockState state, World world, BlockPos pos, AxisAlignedBB filter,
+			List<AxisAlignedBB> boxes, Entity entity) {
+		if (!(entity instanceof FurnitureSeat)) {
+			for (AxisAlignedBB shape : this.getSeatCollisions(state)) {
+				addCollisionBoxToList(pos, filter, boxes, shape);
 			}
-			switch(state.getValue(FACING)) {
-			case NORTH:
-				super.addCollisionBoxToList(pos, entityBox, collidingBoxes, BACKNORTH);
-				break;
-			case SOUTH:
-				super.addCollisionBoxToList(pos, entityBox, collidingBoxes, BACKSOUTH);
-				break;
-			case WEST:
-				super.addCollisionBoxToList(pos, entityBox, collidingBoxes, BACKWEST);
-				break;
-			default:
-				super.addCollisionBoxToList(pos, entityBox, collidingBoxes, BACKEAST);
-				break;
-			}
-
-			super.addCollisionBoxToList(pos, entityBox, collidingBoxes, BASEBB);
 		}
 	}
 }

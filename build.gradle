@@ -67,8 +67,22 @@ tasks.withType(JavaCompile).configureEach {
 
 tasks.withType(Javadoc).configureEach {
     options.encoding = 'UTF-8'
-    options.addStringOption('Xdoclint:none', '-quiet')
+    options.addBooleanOption('quiet', true)
+    options.addStringOption('Xdoclint:all,-missing', '-Xwerror')
     options.addBooleanOption('notimestamp', true)
+}
+
+tasks.register('verifyApiDocumentation', Exec) {
+    group = 'verification'
+    description = 'Requires Javadocs on exported API declarations and subclass extension points.'
+    inputs.file('gradle/VerifyApiDocumentation.java')
+    inputs.files(sourceSets.main.allJava)
+    def documentationJava = javaToolchains.launcherFor {
+        languageVersion = JavaLanguageVersion.of(project.gradle_java_version as int)
+        vendor = JvmVendorSpec.ADOPTIUM
+    }
+    executable = documentationJava.get().executablePath.asFile
+    args file('gradle/VerifyApiDocumentation.java'), file('src/main/java')
 }
 
 tasks.withType(AbstractArchiveTask).configureEach {
@@ -135,7 +149,7 @@ tasks.register('verifyCoreArtifact') {
 }
 
 tasks.named('check') {
-    dependsOn tasks.named('verifyCoreArtifact'), tasks.named('probeClasses')
+    dependsOn tasks.named('verifyCoreArtifact'), tasks.named('probeClasses'), tasks.named('verifyApiDocumentation'), tasks.named('javadoc')
 }
 
 def probeJar = tasks.register('probeJar', Jar) {
@@ -192,3 +206,5 @@ tasks.withType(PublishToMavenRepository).configureEach {
 }
 
 apply from: 'gradle/eclipse.gradle'
+
+apply from: 'gradle/furniture-contracts.gradle'

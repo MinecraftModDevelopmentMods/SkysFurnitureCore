@@ -1,0 +1,166 @@
+import groovy.xml.XmlParser
+import groovy.xml.XmlUtil
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
+import java.util.zip.GZIPInputStream
+import java.util.zip.ZipFile
+
+repositories {
+    maven {
+        url = 'https://maven.blamejared.com/'
+        content { includeGroup('mezz.jei') }
+    }
+}
+
+configurations {
+    jeiDevelopment {
+        canBeConsumed = false
+        canBeResolved = true
+        transitive = false
+    }
+}
+
+dependencies {
+    jeiDevelopment "mezz.jei:jei_1.10.2:${project.jei_version}"
+}
+
+def originalJei = providers.provider { configurations.jeiDevelopment.singleFile }
+def mappedJei = layout.buildDirectory.file("jei/jei-${project.jei_version}-deobf.jar")
+def originalForge = providers.provider {
+    configurations.runtimeClasspath.files.find {
+        it.name == "forge-${minecraft_version}-${forge_version}-${mapping_channel}-${mapping_version}.jar"
+    } ?: { throw new GradleException('Could not identify the mapped Forge runtime') }()
+}
+def patchedForge = layout.buildDirectory.file('jei/forge-jei.jar')
+def accessRules = layout.buildDirectory.file('jei/jei-at.cfg')
+def srgMappings = files(minecraft.dependency.toSrgFile)
+
+def verifyFixture = tasks.register('verifyJeiFixture') {
+    group = 'verification'
+    description = 'Checks the pinned JEI archive used only by the optional development launch.'
+    inputs.file(originalJei)
+    inputs.property('sha256', project.jei_sha256)
+    doLast {
+        String actual = MessageDigest.getInstance('SHA-256').digest(originalJei.get().bytes).encodeHex().toString()
+        if (!actual.equalsIgnoreCase(project.jei_sha256.toString())) {
+            throw new GradleException("JEI ${project.jei_version} checksum mismatch: ${actual}")
+        }
+    }
+}
+
+def mapJei = renamer.classes('mapJeiForDevelopment') {
+    dependsOn verifyFixture
+    input.fileProvider(originalJei)
+    map.from minecraft.dependency.toSrgFile
+    libraries.setFrom(configurations.runtimeClasspath)
+    reverse = true
+    legacyAccessTransformers = true
+    output.set(mappedJei)
+}
+
+// Legacy Forge skips mod access transformers in development. Patch a private copy
+// for this launch so JEI can access container dimensions and item render methods.
+def prepareForge = tasks.register('prepareJeiForge', JavaExec) {
+    dependsOn verifyFixture
+    inputs.files(originalForge, originalJei, srgMappings)
+    outputs.files(patchedForge, accessRules)
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(8) }
+    classpath = configurations.runtimeClasspath
+    mainClass = 'net.minecraftforge.fml.common.asm.transformers.AccessTransformer'
+    args patchedForge.get().asFile.absolutePath, accessRules.get().asFile.absolutePath
+    doFirst {
+        Map<String, String> members = [:]
+        String owner = null
+        new GZIPInputStream(srgMappings.singleFile.newInputStream()).withCloseable { mappings ->
+            mappings.eachLine('UTF-8') { String line ->
+                List<String> parts = line.trim().tokenize()
+                if (parts.size() == 2 && !line.startsWith('\t') && !line.startsWith('#')) {
+                    owner = parts[1].replace('/', '.')
+                } else if (owner && line.startsWith('\t')) {
+                    if (parts.size() == 2) members["${owner} ${parts[1]}".toString()] = parts[0]
+                    if (parts.size() == 3) members["${owner} ${parts[2]}${parts[1]}".toString()] = parts[0] + parts[1]
+                }
+            }
+        }
+        List<String> rules = new ZipFile(originalJei.get()).withCloseable { zip ->
+            zip.getInputStream(zip.getEntry('META-INF/jei_at.cfg')).withCloseable {
+                it.getText('UTF-8').readLines()
+            }
+        }.collect { it.split('#', 2)[0].trim() }.findAll { it }.collect { String line ->
+            List<String> parts = line.tokenize()
+            if (parts.size() == 3 && parts[2] ==~ /(?:field|func)_.+/) {
+                String mapped = members["${parts[1]} ${parts[2]}".toString()]
+                if (!mapped) throw new GradleException("Unmapped JEI access rule: ${line}")
+                parts[2] = mapped
+            }
+            parts.join(' ')
+        }
+        File forge = patchedForge.get().asFile
+        forge.parentFile.mkdirs()
+        File access = accessRules.get().asFile
+        access.setText(rules.join('\n') + '\n', 'UTF-8')
+        Files.copy(originalForge.get().toPath(), forge.toPath(), StandardCopyOption.REPLACE_EXISTING)
+    }
+}
+
+tasks.named('genEclipseRuns') {
+    dependsOn mapJei, prepareForge
+    doLast {
+        Node launch = new XmlParser(false, false).parse(file('runClient.launch'))
+        File run = file('run/client-jei')
+        run.mkdirs()
+        launch.stringAttribute.find { it.@key == 'org.eclipse.jdt.launching.WORKING_DIRECTORY' }.@value = run.absolutePath
+        Node classpath = launch.listAttribute.find { it.@key == 'org.eclipse.jdt.launching.CLASSPATH' }
+        int replacements = 0
+        classpath.listEntry.each { Node entry ->
+            Node archive = new XmlParser(false, false).parseText(entry.@value)
+            if (archive.@externalArchive == originalForge.get().canonicalPath) {
+                archive.@externalArchive = patchedForge.get().asFile.canonicalPath
+                entry.@value = XmlUtil.serialize(archive)
+                replacements++
+            }
+        }
+        if (replacements != 1) throw new GradleException('Expected one Forge archive in the JEI launch')
+        Node jei = new Node(null, 'runtimeClasspathEntry', [
+            externalArchive: mappedJei.get().asFile.canonicalPath, type: '2', path: '5'])
+        classpath.appendNode('listEntry', [value: XmlUtil.serialize(jei)])
+        file('runClientJei.launch').setText(XmlUtil.serialize(launch), 'UTF-8')
+    }
+}
+
+tasks.register('verifyJeiLaunch') {
+    group = 'verification'
+    description = 'Checks that only the optional JEI client launch includes its mapped dependency and Forge copy.'
+    dependsOn tasks.named('genEclipseRuns')
+    doLast {
+        ['runClient', 'runServer', 'runClientJei'].each { String name ->
+            Node launch = new XmlParser(false, false).parse(file("${name}.launch"))
+            List<String> archives = launch.listAttribute.find {
+                it.@key == 'org.eclipse.jdt.launching.CLASSPATH'
+            }.listEntry.collect {
+                new XmlParser(false, false).parseText(it.@value).attribute('externalArchive')
+            }.findAll { it }
+            boolean withJei = name == 'runClientJei'
+            if (archives.contains(mappedJei.get().asFile.canonicalPath) != withJei
+                    || archives.contains(patchedForge.get().asFile.canonicalPath) != withJei
+                    || archives.any { !file(it).isFile() }) {
+                throw new GradleException("Unexpected JEI/Forge classpath in ${name}")
+            }
+            String side = name == 'runServer' ? 'server' : withJei ? 'client-jei' : 'client'
+            String directory = launch.stringAttribute.find {
+                it.@key == 'org.eclipse.jdt.launching.WORKING_DIRECTORY'
+            }.@value
+            if (file(directory).canonicalFile != file("run/${side}").canonicalFile) {
+                throw new GradleException("Unexpected run directory in ${name}")
+            }
+        }
+        if (configurations.runtimeClasspath.files.contains(originalJei.get())) {
+            throw new GradleException('JEI must not enter the ordinary runtime classpath')
+        }
+    }
+}
+
+tasks.named('prepareEclipse') {
+    dependsOn tasks.named('verifyJeiLaunch')
+}

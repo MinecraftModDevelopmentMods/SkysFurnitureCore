@@ -9,10 +9,41 @@ import net.minecraft.util.EnumHand;
 
 /** Server-authoritative placement and retrieval of exact displayed ItemStacks. */
 public final class SurfaceSettingInteraction {
-	public enum Result { NOT_HANDLED, HANDLED, HANDLED_AND_EMPTIED }
+
+	/**
+	 * Outcome used by hosts to consume activation and release empty display storage.
+	 */
+	public enum Result {
+		/**
+		 * No surface action occurred; normal block/item handling may continue.
+		 */
+		NOT_HANDLED,
+
+		/**
+		 * Surface interaction consumed the activation.
+		 */
+		HANDLED,
+
+		/**
+		 * Pickup consumed the activation and removed the final surface item.
+		 */
+		HANDLED_AND_EMPTIED
+	}
 
 	private SurfaceSettingInteraction() { }
 
+	/**
+	 * Handles registered item interactions, exact pickup and one-item insertion. Mutations and survival item consumption occur only on the server.
+	 * @param host surface owner
+	 * @param player interacting player
+	 * @param hand active hand
+	 * @param held held stack, or null
+	 * @param hitX surface-relative hit X
+	 * @param hitZ surface-relative hit Z
+	 * @param forcedAxis forced grouping axis, or null
+	 * @param allowSingleton whether non-grouping items may occupy the surface
+	 * @return handled/empty outcome
+	 */
 	public static Result handle(SurfaceSettingHost host, EntityPlayer player, EnumHand hand,
 			ItemStack held, float hitX, float hitZ, EnumFacing.Axis forcedAxis, boolean allowSingleton) {
 		if (host == null || player == null) return Result.NOT_HANDLED;

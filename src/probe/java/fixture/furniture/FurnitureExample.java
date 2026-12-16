@@ -1,15 +1,17 @@
 package fixture.furniture;
 
-import org.apache.logging.log4j.LogManager;
-
 import zone.moddev.mc.skysfurniturecore.api.FurnitureBlocks;
 import zone.moddev.mc.skysfurniturecore.api.block.LampBlock;
 import zone.moddev.mc.skysfurniturecore.api.block.SurfaceTile;
 import zone.moddev.mc.skysfurniturecore.api.seating.FurnitureSeat;
 import zone.moddev.mc.skysfurniturecore.api.storage.DrawerDefinition;
-import zone.moddev.mc.skysfurniturecore.api.storage.DrawerTile;
+import zone.moddev.mc.skysfurniturecore.api.storage.JoinedStorageTile;
+import zone.moddev.mc.skysfurniturecore.api.storage.StorageDefinition;
 import zone.moddev.mc.skysfurniturecore.api.vessel.BarrelContainer;
 import zone.moddev.mc.skysfurniturecore.api.vessel.BarrelTile;
+import zone.moddev.mc.skysfurniturecore.api.vessel.VesselDefinition;
+
+import org.apache.logging.log4j.LogManager;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
@@ -42,12 +44,16 @@ import net.minecraftforge.items.IItemHandler;
 
 @Mod(modid = "corefurnitureexample", version = "1", dependencies = "required-after:skysfurniturecore;required-after:corerecipeexample")
 public final class FurnitureExample {
+
 	private static final String ID = "corefurnitureexample";
 	private static final AxisAlignedBB BOARD = new AxisAlignedBB(0, 0, 0, 1, 0.875, 1);
 	private static final DrawerDefinition UPPER = new DrawerDefinition("upper", "Upper Drawer", 9,
 		new AxisAlignedBB(0, 0.5, 0, 1, 1, 0.125));
 	private static final DrawerDefinition LOWER = new DrawerDefinition("lower", "Lower Drawer", 9,
 		new AxisAlignedBB(0, 0, 0, 1, 0.5, 0.125));
+	private static final StorageDefinition STORAGE = StorageDefinition.builder().drawer(UPPER).drawer(LOWER).build();
+	private static final VesselDefinition VESSEL = VesselDefinition.builder().fluidCapacityMb(2000)
+		.body(BOARD).allowItemProcessing().build();
 
 	private Block drawers;
 	private Block surface;
@@ -58,13 +64,13 @@ public final class FurnitureExample {
 
 	@Mod.EventHandler
 	public void preInit(FMLPreInitializationEvent event) {
-		this.chair = register(FurnitureBlocks.chair(id("chair"), CreativeTabs.DECORATIONS, Material.WOOD, 0.5, BOARD, BOARD));
-		this.bench = register(FurnitureBlocks.bench(id("bench"), CreativeTabs.DECORATIONS, Material.WOOD, 0.5, BOARD, BOARD));
+		this.chair = register(FurnitureBlocks.chair(id("chair"), CreativeTabs.DECORATIONS, Material.WOOD, zone.moddev.mc.skysfurniturecore.api.seating.SeatDefinition.builder().outline(BOARD).seatHeightPixels(8).build()));
+		this.bench = register(FurnitureBlocks.bench(id("bench"), CreativeTabs.DECORATIONS, Material.WOOD, zone.moddev.mc.skysfurniturecore.api.seating.SeatDefinition.builder().outline(BOARD).seatHeightPixels(8).build()));
 		this.drawers = register(FurnitureBlocks.drawers(id("drawers"), CreativeTabs.DECORATIONS, Material.WOOD,
-			ExampleDrawers::new, true, UPPER, LOWER));
+			STORAGE, ExampleDrawers::new));
 		this.surface = register(FurnitureBlocks.surface(id("display"), CreativeTabs.DECORATIONS, Material.WOOD, BOARD));
 		this.lamp = register(FurnitureBlocks.lamp(id("lamp"), CreativeTabs.DECORATIONS, Material.WOOD, 12, BOARD));
-		this.barrel = register(FurnitureBlocks.barrel(id("barrel"), CreativeTabs.DECORATIONS, Material.WOOD, 2000));
+		this.barrel = register(FurnitureBlocks.barrel(id("barrel"), CreativeTabs.DECORATIONS, Material.WOOD, VESSEL));
 		GameRegistry.registerTileEntity(ExampleDrawers.class, ID + ":drawers");
 	}
 
@@ -120,6 +126,10 @@ public final class FurnitureExample {
 		require(new BarrelContainer(tile, player.inventory).inventorySlots.size() == 38,
 			"Registered barrel recipes enable processing and player inventory slots");
 
+		BarrelTile plain = new BarrelTile(zone.moddev.mc.skysfurniturecore.api.vessel.VesselDefinition.builder().fluidCapacityMb(2000).build());
+		require(!plain.isBatchProcessingEnabled() && new BarrelContainer(plain, player.inventory).inventorySlots.isEmpty(),
+			"Registering milk and tanning recipes cannot add processing controls to a fluid-only vessel");
+
 		BarrelTile otherVessel = new BarrelTile() {
 			@Override
 			public ResourceLocation getAgingVesselType() { return id("other_vessel"); }
@@ -141,7 +151,7 @@ public final class FurnitureExample {
 		require(tile.getFluidAmount() == 0 && "finished".equals(tile.getBatchStatus()), "Milk consumption");
 		ItemStack drop = this.barrel.getDrops(world, pos, world.getBlockState(pos), 0).get(0);
 		require(BarrelTile.hasBatchData(drop), "Item result must travel with the barrel");
-		BarrelTile replaced = new BarrelTile(2000);
+		BarrelTile replaced = new BarrelTile(VESSEL);
 		replaced.readFromItemStack(drop);
 		IItemHandler output = replaced.getCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, EnumFacing.DOWN);
 		require("Curd".equals(output.extractItem(0, 1, false).getDisplayName())
@@ -195,9 +205,9 @@ public final class FurnitureExample {
 		if (!condition) throw new IllegalStateException(description);
 	}
 
-	public static final class ExampleDrawers extends DrawerTile {
+	public static final class ExampleDrawers extends JoinedStorageTile {
 		public ExampleDrawers() {
-			super(UPPER, LOWER);
+			super(STORAGE);
 		}
 	}
 }

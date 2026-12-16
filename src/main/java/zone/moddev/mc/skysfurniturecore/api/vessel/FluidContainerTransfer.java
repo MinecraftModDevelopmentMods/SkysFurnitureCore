@@ -8,18 +8,27 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.EnumHand;
 import net.minecraftforge.common.ForgeModContainer;
+import net.minecraftforge.fluids.capability.IFluidHandler;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.FluidUtil;
 import net.minecraftforge.fluids.UniversalBucket;
-import net.minecraftforge.fluids.capability.IFluidHandler;
 
+/**
+ * Bucket transfer helpers for server-side vessel interactions, including Forge universal buckets and registered milk fluid.
+ */
 public final class FluidContainerTransfer {
+
 	private FluidContainerTransfer() {
 		throw new IllegalAccessError("This class cannot be instantiated");
 	}
 
+	/**
+	 * Recognizes vanilla buckets, Forge universal buckets and other items exposing a fluid handler. This does not guarantee the transfer helper handles every such item.
+	 * @param heldItem held stack
+	 * @return whether it should be treated as a fluid-container interaction
+	 */
 	public static boolean isBucketInteractionItem(ItemStack heldItem) {
 		if (heldItem == null || heldItem.stackSize <= 0) {
 			return false;
@@ -34,6 +43,14 @@ public final class FluidContainerTransfer {
 		return FluidUtil.getFluidHandler(singleItem) != null;
 	}
 
+	/**
+	 * Transfers a vanilla empty bucket, filled universal bucket or milk bucket, updating the player's hand/inventory. Call on the server.
+	 * @param heldItem current bucket stack
+	 * @param tank target fluid handler
+	 * @param player interacting player
+	 * @param hand active hand
+	 * @return whether a supported bucket transfer succeeded
+	 */
 	public static boolean tryUseBucketWithTank(ItemStack heldItem, IFluidHandler tank, EntityPlayer player,
 			EnumHand hand) {
 		if (heldItem == null || heldItem.stackSize <= 0 || tank == null) {

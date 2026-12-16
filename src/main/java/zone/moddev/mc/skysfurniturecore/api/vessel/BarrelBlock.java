@@ -2,13 +2,15 @@ package zone.moddev.mc.skysfurniturecore.api.vessel;
 
 import java.util.ArrayList;
 import java.util.List;
-
+import java.util.Objects;
 import javax.annotation.Nullable;
 
+import zone.moddev.mc.skysfurniturecore.api.surface.SurfacePlacementPolicy;
+import zone.moddev.mc.skysfurniturecore.SkysFurnitureCore;
 
 import net.minecraft.block.Block;
-import net.minecraft.block.SoundType;
 import net.minecraft.block.material.Material;
+import net.minecraft.block.SoundType;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
@@ -24,32 +26,51 @@ import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 import net.minecraftforge.fluids.FluidUtil;
 
+/**
+ * Fluid-vessel block with bucket interactions and a sealable barrel screen. Subclasses supply geometry, tile creation and any special container interactions.
+ */
 public class BarrelBlock extends Block {
-	private final int capacity;
-	private static final AxisAlignedBB BARREL_AABB = new AxisAlignedBB(1.0D / 16.0D, 0.0D, 1.0D / 16.0D,
-		15.0D / 16.0D, 1.0D, 15.0D / 16.0D);
 
-	public BarrelBlock(Material materialIn, String name, float resistance, float hardness) {
-		this(materialIn, name, resistance, hardness, BarrelTile.CAPACITY);
-	}
+	private final VesselDefinition definition;
 
-	public BarrelBlock(Material materialIn, String name, float resistance, float hardness, int capacity) {
-		super(materialIn);
-		if (capacity <= 0) throw new IllegalArgumentException("Barrel capacity must be positive");
-		this.capacity = capacity;
+	/**
+	 * Creates a wooden vessel block and enables its surface-placement policy.
+	 * @param material Minecraft block material
+	 * @param name legacy naming argument; content registration assigns names separately
+	 * @param resistance stored blast resistance
+	 * @param hardness stored mining hardness
+	 * @param definition non-null capacity, presentation and processing definition
+	 */
+	public BarrelBlock(Material material, String name, float resistance, float hardness, VesselDefinition definition) {
+		super(material);
+		this.definition = Objects.requireNonNull(definition);
+		SurfacePlacementPolicy.register(this);
 		this.blockResistance = resistance;
 		this.blockHardness = hardness;
 		this.setSoundType(SoundType.WOOD);
 		this.setHarvestLevel("axe", 0);
-
 	}
 
+	/**
+	 * Gets the immutable configuration supplied at construction.
+	 * @return vessel definition
+	 */
+	public final VesselDefinition getVesselDefinition() { return this.definition; }
+
+	/**
+	 * Gets the configured fluid capacity.
+	 * @return capacity in millibuckets
+	 */
 	public int getBarrelCapacity() {
-		return this.capacity;
+		return this.definition.getCapacity();
 	}
 
+	/**
+	 * Gets the maximum item stack size for an empty vessel item.
+	 * @return configured empty stack limit
+	 */
 	public int getEmptyItemStackLimit() {
-		return 16;
+		return this.definition.getEmptyStackLimit();
 	}
 
 	@Override
@@ -83,24 +104,58 @@ public class BarrelBlock extends Block {
 		return this.openVesselGui(worldIn, pos, state, playerIn);
 	}
 
+	/**
+	 * Identifies an item handled by a subclass's special fluid interaction. The default accepts none.
+	 * @param heldItem current held stack, possibly null
+	 * @return whether to route this item through the special interaction
+	 */
 	protected boolean isSpecialFluidItem(ItemStack heldItem) { return false; }
 
+	/**
+	 * Handles a content-specific fluid container; the default performs no transfer.
+	 * @param barrel target tile
+	 * @param player interacting player
+	 * @param hand active hand
+	 * @param heldItem held container
+	 * @return whether the interaction was handled
+	 */
 	protected boolean trySpecialFluidInteraction(BarrelTile barrel, EntityPlayer player,
 			EnumHand hand, ItemStack heldItem) { return false; }
 
+	/**
+	 * Opens Core's barrel screen on the server and consumes the activation on either side.
+	 * @param world containing world
+	 * @param pos GUI owner position
+	 * @param state current block state
+	 * @param player interacting player
+	 * @return true when this activation is handled
+	 */
 	protected boolean openVesselGui(World world, BlockPos pos, IBlockState state, EntityPlayer player) {
 		if (!world.isRemote) {
-			player.openGui(zone.moddev.mc.skysfurniturecore.SkysFurnitureCore.instance, 0,
+			player.openGui(SkysFurnitureCore.instance, 0,
 				world, pos.getX(), pos.getY(), pos.getZ());
 		}
 		return true;
 	}
 
+	/**
+	 * Looks up a compatible vessel tile at a position.
+	 * @param worldIn containing block access
+	 * @param pos tile position
+	 * @return barrel tile, or null for another tile type
+	 */
 	protected BarrelTile getBarrelEntity(IBlockAccess worldIn, BlockPos pos) {
 		TileEntity tileEntity = worldIn.getTileEntity(pos);
 		return tileEntity instanceof BarrelTile ? (BarrelTile)tileEntity : null;
 	}
 
+	/**
+	 * Resolves the GUI owner position; multipart vessels can override this to return their controller.
+	 * @param worldIn containing block access
+	 * @param pos clicked position
+	 * @param state current state
+	 * @return clicked position by default
+	 */
 	protected BlockPos getBarrelGuiPos(IBlockAccess worldIn, BlockPos pos, IBlockState state) {
 		return pos;
 	}
@@ -164,17 +219,17 @@ public class BarrelBlock extends Block {
 
 	@Override
 	public TileEntity createTileEntity(World world, IBlockState state) {
-		return new BarrelTile(this.getBarrelCapacity());
+		return new BarrelTile(this.definition);
 	}
 
 	@Override
 	public AxisAlignedBB getBoundingBox(IBlockState state, IBlockAccess source, BlockPos pos) {
-		return BARREL_AABB;
+		return this.definition.getBody();
 	}
 
 	@Override
 	public AxisAlignedBB getCollisionBoundingBox(IBlockState blockState, World worldIn, BlockPos pos) {
-		return BARREL_AABB;
+		return this.definition.getBody();
 	}
 
 	@Override
