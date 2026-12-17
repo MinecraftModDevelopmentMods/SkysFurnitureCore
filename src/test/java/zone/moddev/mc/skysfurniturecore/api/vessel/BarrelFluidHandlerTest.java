@@ -5,6 +5,7 @@ import org.junit.Test;
 
 import net.minecraft.init.Bootstrap;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.EnumFacing;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.FluidTank;
@@ -58,6 +59,31 @@ public class BarrelFluidHandlerTest {
 		source.readFromNBT(saved(0, false));
 		assertTrue(source.isSealed());
 		assertEquals(0, source.getFluidHandler().fill(new FluidStack(FluidRegistry.WATER, 1000), false));
+	}
+
+	@Test
+	public void legacyTypeQueriesAllowTaggedTopUpsWithoutMixingBatches() {
+		BarrelTile barrel = new BarrelTile(16000);
+		barrel.readFromNBT(saved(15925, false));
+		EnumFacing side = EnumFacing.NORTH;
+
+		assertTrue(barrel.canFill(side, FluidRegistry.WATER));
+		assertTrue(barrel.canDrain(side, FluidRegistry.WATER));
+		assertFalse(barrel.canFill(side, FluidRegistry.LAVA));
+		assertFalse(barrel.canDrain(side, FluidRegistry.LAVA));
+		assertEquals(15925, barrel.getFluidAmount());
+
+		FluidStack different = new FluidStack(barrel.getFluid(), 1000);
+		different.tag.setInteger("FoudreAgeTicks", 48000);
+		assertEquals(0, barrel.fill(side, different, true));
+		assertNull(barrel.drain(side, different, true));
+		assertEquals(75, barrel.fill(side, new FluidStack(barrel.getFluid(), 1000), true));
+		assertFalse(barrel.canFill(side, FluidRegistry.WATER));
+		assertEquals(24000, barrel.getFluid().tag.getInteger("FoudreAgeTicks"));
+
+		barrel.readFromNBT(saved(8000, true));
+		assertFalse(barrel.canFill(side, FluidRegistry.WATER));
+		assertFalse(barrel.canDrain(side, FluidRegistry.WATER));
 	}
 
 	@Test

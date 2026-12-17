@@ -659,12 +659,21 @@ public class BarrelTile extends TileEntity implements ITickable, net.minecraftfo
 
 	@Override
 	public boolean canFill(EnumFacing from, Fluid fluid) {
-		return fluid != null && this.getFluidHandler().fill(new FluidStack(fluid, 1), false) > 0;
+		FluidStack contents = this.getFluidDirect();
+
+		if (fluid == null || (contents != null && contents.getFluid() != fluid)) {
+			return false;
+		}
+
+		// Legacy pipes ask about a fluid type without its tags. Simulate a top-up of the current batch.
+		FluidStack sample = contents == null ? new FluidStack(fluid, 1) : new FluidStack(contents, 1);
+		return this.getFluidHandler().fill(sample, false) > 0;
 	}
 
 	@Override
 	public boolean canDrain(EnumFacing from, Fluid fluid) {
-		return fluid != null && this.getFluidHandler().drain(new FluidStack(fluid, 1), false) != null;
+		FluidStack sample = this.getFluidHandler().drain(1, false);
+		return sample != null && sample.getFluid() == fluid;
 	}
 
 	@Override
