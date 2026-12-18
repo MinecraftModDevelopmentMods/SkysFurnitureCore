@@ -161,7 +161,11 @@ build already handles sibling and Maven source attachment automatically.
 `MAVEN_UPLOAD_USERNAME` and `MAVEN_UPLOAD_PASSWORD` enables the remote
 `publishCorePublicationToReleaseRepository` task. Ordinary builds do not upload.
 
-The CurseForge project ID is currently unassigned in this checkout. A runtime
-upload must identify Minecraft 1.10.2, Forge and support for clients and
-servers. Content mods should declare Core as a required project dependency
-when preparing their own distribution.
+The [Forge 1.10.2 download](https://www.curseforge.com/minecraft/mc-mods/skysfurniturecore/files/10394577)
+is required on clients and servers. Content mods should mark `skysfurniturecore`
+(project `1882883`) as a required CurseForge dependency.
+
+After CurseForge approves a release, record its file ID and SHA-256 in
+`gradle.properties`. Run **Publish Core to MMD Maven** on the matching branch.
+The workflow uses the verified CurseForge JAR for the runtime and builds the
+development, sources and Javadoc JARs from the same revision.

@@ -1,0 +1,93 @@
+name: Publish Core to MMD Maven
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_version:
+        description: Approved Core version on CurseForge
+        required: true
+        type: string
+      confirm_live_publication:
+        description: Publish the runtime and development artifacts to MMD Maven
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: core-maven-${{ inputs.release_version }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'MinecraftModDevelopmentMods/SkysFurnitureCore' && github.ref == 'refs/heads/master-1.10' && inputs.confirm_live_publication
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Verify the approved runtime and Maven destination
+        env:
+          REQUESTED: ${{ inputs.release_version }}
+        run: |
+          set -euo pipefail
+          value() { sed -n "s/^$1=//p" gradle.properties; }
+          version="$(value mod_version)"
+          project="$(value curseforge_project_id)"
+          file="$(value curseforge_file_id)"
+          [[ "$version" = "$REQUESTED" && "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.110021$ ]]
+          [[ "$project" = 1882883 && "$file" =~ ^[0-9]+$ ]]
+          base="skys-furniture-core-$version"
+          destination="https://maven.moddev.zone/releases/zone/moddev/mc/skys-furniture-core/$version"
+          status="$(curl -sSL -o /dev/null -w '%{http_code}' "$destination/$base.jar")"
+          if [[ "$status" != 404 ]]; then
+            echo "Expected an unused Maven coordinate, received HTTP $status" >&2
+            exit 1
+          fi
+          runtime="$RUNNER_TEMP/$base.jar"
+          coordinate="skysfurniturecore-$project"
+          curl -fsSL --retry 3 "https://www.cursemaven.com/curse/maven/$coordinate/$file/$coordinate-$file.jar" -o "$runtime"
+          echo "$(value curseforge_file_sha256)  $runtime" | sha256sum --check
+          echo "CORE_RUNTIME=$runtime" >> "$GITHUB_ENV"
+          echo "CORE_BASE=$base" >> "$GITHUB_ENV"
+          echo "DESTINATION=$destination" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: |
+            25.0.3+9.0.LTS
+            8.0.502+7
+            17.0.1+12
+
+      - uses: gradle/actions/setup-gradle@9c971963bec38e04b3d30dcc455b5382be2fdbfb # v6
+
+      - name: Build, test and audit Core
+        run: |
+          ./gradlew check build generatePomFileForCorePublication --no-daemon --stacktrace \
+            -PpublishedCoreJar="$CORE_RUNTIME"
+          cmp <(unzip -Z1 "$CORE_RUNTIME" | grep '\.class$' | sort) \
+              <(unzip -Z1 "build/libs/$CORE_BASE.jar" | grep '\.class$' | sort)
+          cmp <(unzip -p "$CORE_RUNTIME" mcmod.info | tr -d '\r') \
+              <(unzip -p "build/libs/$CORE_BASE.jar" mcmod.info | tr -d '\r')
+
+      - name: Publish Core and verify the public artifacts
+        env:
+          MAVEN_UPLOAD_URL: ${{ secrets.MAVEN_UPLOAD_URL }}
+          MAVEN_UPLOAD_USERNAME: ${{ secrets.MAVEN_UPLOAD_USERNAME }}
+          MAVEN_UPLOAD_PASSWORD: ${{ secrets.MAVEN_UPLOAD_PASSWORD }}
+        run: |
+          set -euo pipefail
+          [[ "$MAVEN_UPLOAD_URL" = https://* && -n "$MAVEN_UPLOAD_USERNAME" && -n "$MAVEN_UPLOAD_PASSWORD" ]]
+          ./gradlew publishCorePublicationToReleaseRepository --no-daemon -PpublishedCoreJar="$CORE_RUNTIME"
+          for jar in "$CORE_RUNTIME" "build/libs-dev/$CORE_BASE-deobf.jar" "build/libs/$CORE_BASE-sources.jar" "build/libs/$CORE_BASE-javadoc.jar"; do
+            curl -fsSL --retry-all-errors --retry 4 "$DESTINATION/$(basename "$jar")" -o "$RUNNER_TEMP/remote.jar"
+            cmp "$jar" "$RUNNER_TEMP/remote.jar"
+            sha256sum "$jar"
+          done
+          curl -fsSL --retry 3 "$DESTINATION/$CORE_BASE.pom" | cmp build/publications/core/pom-default.xml -

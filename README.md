@@ -66,5 +66,5 @@ item displays; the content mod registers its own craftable furniture.
 
 The Maven publication includes runtime, development, source and Javadoc JARs.
 Publishing configuration is described in the
-[build guide](docs/GETTING_STARTED.md#artifacts-and-publishing). The CurseForge
-project ID remains unassigned in this checkout.
+[build guide](docs/GETTING_STARTED.md#artifacts-and-publishing).
+[Download Core for Forge 1.10.2](https://www.curseforge.com/minecraft/mc-mods/skysfurniturecore/files/10394577).

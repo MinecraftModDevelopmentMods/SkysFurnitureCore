@@ -1,4 +1,5 @@
 import groovy.json.JsonSlurper
+import java.security.MessageDigest
 import org.gradle.jvm.toolchain.JvmVendorSpec
 
 plugins {
@@ -166,11 +167,22 @@ renamer.classes(probeJar) {
     output = layout.buildDirectory.file('probe/furniture-core-probe.jar')
 }
 
+// Publish the original player download alongside the development classifiers.
+// Compiler debug information can differ between Java 8 builds.
+def publishedCoreJar = providers.gradleProperty('publishedCoreJar').map { file(it) }
+if (publishedCoreJar.isPresent()) {
+    File runtime = publishedCoreJar.get()
+    String hash = MessageDigest.getInstance('SHA-256').digest(runtime.bytes).encodeHex().toString()
+    if (hash != project.curseforge_file_sha256 || runtime.name != "${base.archivesName.get()}-${project.version}.jar") {
+        throw new GradleException("Expected the approved Core download for CurseForge file ${project.curseforge_file_id}")
+    }
+}
+
 publishing {
     publications {
         core(MavenPublication) {
             artifactId = base.archivesName.get()
-            artifact(releaseJar)
+            artifact(publishedCoreJar.isPresent() ? publishedCoreJar.get() : releaseJar)
             artifact(tasks.named('jar'))
             artifact(tasks.named('sourcesJar'))
             artifact(tasks.named('javadocJar'))
